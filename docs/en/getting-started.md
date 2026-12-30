@@ -9,10 +9,10 @@ This page takes you from a clone to a running server. It assumes Linux and an NV
 - **Main card:** the weights take about 36 GiB, and the KV cache and working memory add to that. The full model has only been run on an RTX PRO 5000 Blackwell (48 GB).
 - **Second card:** optional. We test with an RTX 5070 Ti (16 GB).
 - **Host memory:** the model's n-gram table is a mapped file of about 19 GiB that has to stay in memory. The prefix cache takes up to 16 GiB more by default (`--prefix-cache-gib`).
-- **Toolchain:** Rust 1.88 or newer, a C compiler, and CUDA Toolkit 12.8 or newer. We run 13.0. The CUDA libraries are loaded when the program runs. Kernels are compiled with NVRTC on first startup.
+- **Toolchain:** Rust 1.88 or newer, a C compiler, and CUDA Toolkit 12.8 or newer. We run 13.0. The CUDA libraries are loaded when the program runs. Kernels are compiled with NVRTC on first startup. Building needs no CUDA.
 - **Checkpoint:** [`Qwen/Qwen4-35B-A3B-FP8`](https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8) from Hugging Face, all files, at the revision below. It takes about 60 GB on disk.
 
-Windows is fine for development and running tests, with a small NVIDIA card or none. The full model has not been served on Windows.
+Windows is fine for development and running tests, with a small NVIDIA card or none. The tests on a card look for the libraries of CUDA Toolkit 13.0 there. The full model has not been served on Windows.
 
 ## 1. Build
 

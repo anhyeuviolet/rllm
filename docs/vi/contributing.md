@@ -25,6 +25,8 @@ cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
 ```
 
+GitHub tự chạy các lệnh này cùng bộ kiểm thử của `tools/` cho mỗi lần push và mỗi pull request.
+
 Với một card NVIDIA, trên Linux hoặc Windows:
 
 ```bash

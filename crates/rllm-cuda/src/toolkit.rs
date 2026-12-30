@@ -84,7 +84,7 @@ pub fn compile_cuda_source(source: &str, (major, minor): (i32, i32)) -> Result<P
     // SAFETY: probe the NVRTC shared library before cudarc's lazy loader panics.
     if !unsafe { cudarc::nvrtc::sys::is_culib_present() } {
         return Err(CudaError::Toolkit(format!(
-            "NVRTC unavailable for CUDA {}. Check CUDA_PATH on Windows or LD_LIBRARY_PATH on Linux, then rebuild with the installed toolkit.",
+            "NVRTC not found; this build looks for that of CUDA {}. Check CUDA_PATH on Windows, where it has to be that very version, or LD_LIBRARY_PATH on Linux.",
             cudarc::driver::sys::CUDA_VERSION
         )));
     }

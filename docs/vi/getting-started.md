@@ -9,10 +9,10 @@ Trang này hướng dẫn từ lúc clone kho mã đến khi máy chủ chạy x
 - **Card chính:** phần trọng số chiếm khoảng 36 GiB, chưa tính KV cache và bộ nhớ làm việc. Toàn bộ mô hình mới chỉ được chạy trên RTX PRO 5000 Blackwell (48 GB).
 - **Card phụ:** tùy chọn. Dự án kiểm thử bằng RTX 5070 Ti (16 GB).
 - **RAM của máy:** bảng n-gram của mô hình là tệp ánh xạ bộ nhớ (mapped file) nặng khoảng 19 GiB và phải nằm thường trực trong RAM. Kho tiền tố (prefix cache) chiếm thêm tối đa 16 GiB theo mặc định (`--prefix-cache-gib`).
-- **Bộ công cụ:** Rust 1.88 trở lên, trình biên dịch C và CUDA Toolkit 12.8 trở lên. Máy tham chiếu dùng 13.0. Thư viện CUDA được nạp lúc chương trình chạy, còn các kernel được biên dịch bằng NVRTC ở lần khởi động đầu tiên.
+- **Bộ công cụ:** Rust 1.88 trở lên, trình biên dịch C và CUDA Toolkit 12.8 trở lên. Máy tham chiếu dùng 13.0. Thư viện CUDA được nạp lúc chương trình chạy, còn các kernel được biên dịch bằng NVRTC ở lần khởi động đầu tiên. Riêng bước biên dịch chương trình thì không cần CUDA.
 - **Checkpoint:** [`Qwen/Qwen4-35B-A3B-FP8`](https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8) trên Hugging Face, tải đủ toàn bộ tệp đúng revision bên dưới. Checkpoint chiếm khoảng 60 GB trên đĩa.
 
-Trên Windows vẫn có thể phát triển và chạy kiểm thử, dùng card NVIDIA nhỏ hoặc không cần card. Tuy nhiên mô hình đầy đủ chưa từng được phục vụ trên Windows.
+Trên Windows vẫn có thể phát triển và chạy kiểm thử, dùng card NVIDIA nhỏ hoặc không cần card. Bộ kiểm thử trên card ở Windows tìm thư viện của đúng CUDA Toolkit 13.0. Tuy nhiên mô hình đầy đủ chưa từng được phục vụ trên Windows.
 
 ## 1. Biên dịch
 

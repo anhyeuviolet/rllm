@@ -25,6 +25,8 @@ cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
 ```
 
+每次 push 和每个 pull request，GitHub 都会自动运行这些命令以及 `tools/` 的测试。
+
 在配有一张 NVIDIA 显卡的 Linux 或 Windows 机器上：
 
 ```bash

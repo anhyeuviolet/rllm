@@ -9,10 +9,10 @@
 - **主卡：** 模型权重约占 36 GiB，另外还需要为 KV 缓存和工作显存留出空间。目前完整模型仅在 RTX PRO 5000 Blackwell（48 GB）上跑过。
 - **副卡：** 可选。我们测试时使用的是 RTX 5070 Ti（16 GB）。
 - **主机内存：** 模型的 n-gram 表是一个约 19 GiB 的内存映射文件，必须常驻内存。前缀缓存默认最多再占用 16 GiB（由 `--prefix-cache-gib` 控制）。
-- **工具链：** Rust 1.88 或更高版本、C 编译器，以及 CUDA Toolkit 12.8 或更高版本（我们实际运行 13.0）。CUDA 库在程序运行时动态加载，核函数则在首次启动时通过 NVRTC 编译。
+- **工具链：** Rust 1.88 或更高版本、C 编译器，以及 CUDA Toolkit 12.8 或更高版本（我们实际运行 13.0）。CUDA 库在程序运行时动态加载，核函数则在首次启动时通过 NVRTC 编译。构建程序本身不需要 CUDA。
 - **检查点：** 从 Hugging Face 下载 [`Qwen/Qwen4-35B-A3B-FP8`](https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8) 的全部文件，版本号见下文。约占 60 GB 磁盘空间。
 
-在 Windows 上可以正常开发和跑测试，有一张小显存 NVIDIA 卡甚至没有显卡都行，但尚未在 Windows 上部署过完整模型服务。
+在 Windows 上可以正常开发和跑测试，有一张小显存 NVIDIA 卡甚至没有显卡都行，其中显卡测试在 Windows 上只查找 CUDA Toolkit 13.0 的库；但尚未在 Windows 上部署过完整模型服务。
 
 ## 1. 编译构建
 

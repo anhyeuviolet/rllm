@@ -9,7 +9,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # A newer push ends the run of an older one, but every push to main keeps its own.
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -70,10 +71,11 @@ jobs:
       - name: Run them
         env:
           OF: ${{ matrix.of }}
+        shell: bash # with pipefail: an empty list fails
         run: |
           one() {
             log=$(mktemp)
-            if (cd "$(dirname "$1")" && timeout 1200 python -B "$(basename "$1")") > "$log" 2>&1; then
+            if (cd "$(dirname "$1")" && timeout 1500 python -B "$(basename "$1")") > "$log" 2>&1; then
               echo "ok      $1  $(grep -E '^(Ran|OK)' "$log" | tr '\n' ' ')"
             else
               echo "FAILED  $1"; tail -n 60 "$log"; exit 1

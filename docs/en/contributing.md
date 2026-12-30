@@ -25,6 +25,8 @@ cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
 ```
 
+GitHub runs these and the tests of `tools/` for every push and pull request.
+
 With one NVIDIA card, on Linux or Windows:
 
 ```bash

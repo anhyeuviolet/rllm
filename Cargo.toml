@@ -23,7 +23,7 @@ rllm-cuda = { path = "crates/rllm-cuda" }
 rllm-checkpoint = { path = "crates/rllm-checkpoint" }
 rllm-runtime = { path = "crates/rllm-runtime" }
 rllm-text = { path = "crates/rllm-text" }
-# The bindings are always those of CUDA 13.0, whatever toolkit is installed. On Linux they look for the libraries of 13.x and
+# The bindings are those of CUDA 13.0, whatever toolkit is installed. On Linux they look for the libraries of 13.x and
 # 12.x. Taken from the toolkit, they would be too new for cudarc 0.19 on a machine without one, or with 13.2 and newer:
 # `CudaContext::new_non_primary` is missing there.
 cudarc = { version = "0.19", default-features = false, features = [

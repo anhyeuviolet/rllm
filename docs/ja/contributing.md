@@ -25,6 +25,8 @@ cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
 ```
 
+push と pull request のたびに、GitHub がこれらと `tools/` のテストを自動で実行します。
+
 NVIDIA カードが 1 枚ある環境（Linux または Windows）では以下を実行できます。
 
 ```bash

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 354" width="860" height="354" role="img" font-family="system-ui, -apple-system, 'Segoe UI', 'Noto Sans', 'Noto Sans CJK SC', 'Noto Sans CJK JP', sans-serif">
+<title>vLLM に対する rllm の速度</title><desc>物語の生成: 1.46×; 88K トークンのプロンプト読み込み: 1.34×; コード生成: 1.22×; 86K プロンプト 4 件、全完了まで: 1.09×; 86K プロンプト 4 件、最遅セッション: 0.89×; コーディングエージェント 4 件、最遅: 0.85×</desc>
+<path d="M330.0 44V320" stroke="#303030"/>
+<path d="M397.1 44V320" stroke="#303030"/>
+<path d="M531.4 44V320" stroke="#303030"/>
+<path d="M598.6 44V320" stroke="#303030"/>
+<path d="M665.7 44V320" stroke="#303030"/>
+<path d="M732.9 44V320" stroke="#303030"/>
+<path d="M800.0 44V320" stroke="#303030"/>
+<text x="330.0" y="340" font-size="12" text-anchor="middle" fill="#9c9c9c">0.8×</text>
+<text x="464.3" y="340" font-size="12" text-anchor="middle" fill="#9c9c9c">1.0×</text>
+<text x="598.6" y="340" font-size="12" text-anchor="middle" fill="#9c9c9c">1.2×</text>
+<text x="732.9" y="340" font-size="12" text-anchor="middle" fill="#9c9c9c">1.4×</text>
+<text x="452.3" y="26" font-size="13" text-anchor="end" fill="#9c9c9c">← rllm が遅い</text>
+<text x="476.3" y="26" font-size="13" fill="#9c9c9c">rllm が速い →</text>
+<text x="800" y="26" font-size="12" text-anchor="end" fill="#9c9c9c">1.0 = 同じ速度</text>
+<text x="308" y="65.0" font-size="14" text-anchor="end" fill="#efefef">物語の生成</text>
+<text x="308" y="81.0" font-size="12" text-anchor="end" fill="#9c9c9c">1 セッション</text>
+<path d="M464.3 57.0H769.1Q773.1 57.0 773.1 61.0V73.0Q773.1 77.0 769.1 77.0H464.3Z" fill="#338ced"/>
+<text x="781.1" y="72.0" font-size="14" font-weight="600" text-anchor="start" fill="#efefef">1.46×</text>
+<text x="308" y="111.0" font-size="14" text-anchor="end" fill="#efefef">88K トークンのプロンプト読み込み</text>
+<text x="308" y="127.0" font-size="12" text-anchor="end" fill="#9c9c9c">1 セッション</text>
+<path d="M464.3 103.0H688.6Q692.6 103.0 692.6 107.0V119.0Q692.6 123.0 688.6 123.0H464.3Z" fill="#338ced"/>
+<text x="700.6" y="118.0" font-size="14" font-weight="600" text-anchor="start" fill="#efefef">1.34×</text>
+<text x="308" y="157.0" font-size="14" text-anchor="end" fill="#efefef">コード生成</text>
+<text x="308" y="173.0" font-size="12" text-anchor="end" fill="#9c9c9c">1 セッション</text>
+<path d="M464.3 149.0H608.0Q612.0 149.0 612.0 153.0V165.0Q612.0 169.0 608.0 169.0H464.3Z" fill="#338ced"/>
+<text x="620.0" y="164.0" font-size="14" font-weight="600" text-anchor="start" fill="#efefef">1.22×</text>
+<text x="308" y="203.0" font-size="14" text-anchor="end" fill="#efefef">86K プロンプト 4 件、全完了まで</text>
+<text x="308" y="219.0" font-size="12" text-anchor="end" fill="#9c9c9c">合計時間</text>
+<path d="M464.3 195.0H520.7Q524.7 195.0 524.7 199.0V211.0Q524.7 215.0 520.7 215.0H464.3Z" fill="#338ced"/>
+<text x="532.7" y="210.0" font-size="14" font-weight="600" text-anchor="start" fill="#efefef">1.09×</text>
+<text x="308" y="249.0" font-size="14" text-anchor="end" fill="#efefef">86K プロンプト 4 件、最遅セッション</text>
+<text x="308" y="265.0" font-size="12" text-anchor="end" fill="#9c9c9c">生成速度</text>
+<path d="M464.3 241.0H394.4Q390.4 241.0 390.4 245.0V257.0Q390.4 261.0 394.4 261.0H464.3Z" fill="#eb6263"/>
+<text x="472.3" y="256.0" font-size="14" font-weight="600" text-anchor="start" fill="#efefef">0.89×</text>
+<text x="308" y="295.0" font-size="14" text-anchor="end" fill="#efefef">コーディングエージェント 4 件、最遅</text>
+<text x="308" y="311.0" font-size="12" text-anchor="end" fill="#9c9c9c">生成速度、16K プロンプト</text>
+<path d="M464.3 287.0H367.6Q363.6 287.0 363.6 291.0V303.0Q363.6 307.0 367.6 307.0H464.3Z" fill="#eb6263"/>
+<text x="472.3" y="302.0" font-size="14" font-weight="600" text-anchor="start" fill="#efefef">0.85×</text>
+<path d="M464.3 38V320" stroke="#5a5a5a" stroke-width="1.5"/>
+</svg>

@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 220" width="860" height="220" role="img">
+<title>rllm</title>
+<style>
+@keyframes go{0%,100%{opacity:.42}12%{opacity:1}45%{opacity:.42}}
+.l{opacity:.42;animation:go 4s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.l{animation:none;opacity:.85}}
+</style>
+<g fill="none" stroke="#efefef" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"><path d="M48 148V92M48 114C48 98 60 90 78 92"/><path d="M108 58V148"/><path d="M142 58V148"/><path d="M176 148V92M176 114C176 98 186 91 198 91C212 91 220 100 220 114V148M220 114C220 98 230 91 242 91C256 91 264 100 264 114V148"/></g>
+<rect x="424" y="22" width="412" height="104" rx="12" fill="#161b22" stroke="#474747" stroke-width="1.5"/>
+<text x="440" y="47" font-size="13" font-family="system-ui, -apple-system, 'Segoe UI', 'Noto Sans', 'Noto Sans CJK SC', 'Noto Sans CJK JP', sans-serif" fill="#9c9c9c">48 GB</text>
+<rect class="l" x="440.0" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:1.00s"/>
+<rect class="l" x="449.6" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:1.05s"/>
+<rect class="l" x="459.2" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:1.10s"/>
+<rect class="l" x="468.8" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:1.15s"/>
+<rect class="l" x="478.4" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:1.20s"/>
+<rect class="l" x="488.0" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:1.25s"/>
+<rect class="l" x="497.6" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:1.30s"/>
+<rect class="l" x="507.2" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:1.35s"/>
+<rect class="l" x="516.8" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:1.40s"/>
+<rect class="l" x="526.4" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:1.45s"/>
+<rect class="l" x="536.0" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:1.50s"/>
+<rect class="l" x="545.6" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:1.55s"/>
+<rect class="l" x="555.2" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:1.60s"/>
+<rect class="l" x="564.8" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:1.65s"/>
+<rect class="l" x="574.4" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:1.70s"/>
+<rect class="l" x="584.0" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:1.75s"/>
+<rect class="l" x="593.6" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:1.80s"/>
+<rect class="l" x="603.2" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:1.85s"/>
+<rect class="l" x="612.8" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:1.90s"/>
+<rect class="l" x="622.4" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:1.95s"/>
+<rect class="l" x="632.0" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:2.00s"/>
+<rect class="l" x="641.6" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:2.05s"/>
+<rect class="l" x="651.2" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:2.10s"/>
+<rect class="l" x="660.8" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:2.15s"/>
+<rect class="l" x="670.4" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:2.20s"/>
+<rect class="l" x="680.0" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:2.25s"/>
+<rect class="l" x="689.6" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:2.30s"/>
+<rect class="l" x="699.2" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:2.35s"/>
+<rect class="l" x="708.8" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:2.40s"/>
+<rect class="l" x="718.4" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:2.45s"/>
+<rect class="l" x="728.0" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:2.50s"/>
+<rect class="l" x="737.6" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:2.55s"/>
+<rect class="l" x="747.2" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:2.60s"/>
+<rect class="l" x="756.8" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:2.65s"/>
+<rect class="l" x="766.4" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:2.70s"/>
+<rect class="l" x="776.0" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:2.75s"/>
+<rect class="l" x="785.6" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:2.80s"/>
+<rect class="l" x="795.2" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:2.85s"/>
+<rect class="l" x="804.8" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:2.90s"/>
+<rect class="l" x="814.4" y="60" width="6" height="50" rx="2" fill="#338ced" style="animation-delay:2.95s"/>
+<rect x="424" y="146" width="128" height="60" rx="12" fill="#161b22" stroke="#474747" stroke-width="1.5"/>
+<text x="440" y="171" font-size="13" font-family="system-ui, -apple-system, 'Segoe UI', 'Noto Sans', 'Noto Sans CJK SC', 'Noto Sans CJK JP', sans-serif" fill="#9c9c9c">16 GB</text>
+<rect class="l" x="440.0" y="178" width="6" height="18" rx="2" fill="#e76624" style="animation-delay:0.00s"/>
+<rect class="l" x="449.6" y="178" width="6" height="18" rx="2" fill="#e76624" style="animation-delay:0.08s"/>
+<rect class="l" x="459.2" y="178" width="6" height="18" rx="2" fill="#e76624" style="animation-delay:0.16s"/>
+<rect class="l" x="468.8" y="178" width="6" height="18" rx="2" fill="#e76624" style="animation-delay:0.24s"/>
+<rect class="l" x="478.4" y="178" width="6" height="18" rx="2" fill="#e76624" style="animation-delay:0.32s"/>
+<rect class="l" x="488.0" y="178" width="6" height="18" rx="2" fill="#e76624" style="animation-delay:0.40s"/>
+<rect class="l" x="497.6" y="178" width="6" height="18" rx="2" fill="#e76624" style="animation-delay:0.48s"/>
+<rect class="l" x="507.2" y="178" width="6" height="18" rx="2" fill="#e76624" style="animation-delay:0.56s"/>
+<rect class="l" x="516.8" y="178" width="6" height="18" rx="2" fill="#e76624" style="animation-delay:0.64s"/>
+<rect class="l" x="526.4" y="178" width="6" height="18" rx="2" fill="#e76624" style="animation-delay:0.72s"/>
+<path d="M552 176H566Q576 176 576 166V132M570 139L576 131L582 139" fill="none" stroke="#e76624" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,25 +1,104 @@
-# rllm
+<div align="center">
+
+<h1>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
+  <img alt="rllm" src="docs/assets/banner-light.svg" width="760">
+</picture>
+</h1>
+
+**一台工作站，两张不对等的 GPU。所有层都放在大卡上，小卡也有实事可做。**
+
+<a href="LICENSE"><img alt="许可证: MIT" src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-257de0?style=flat-square"></a> <img alt="Rust: 1.88+" src="https://img.shields.io/badge/Rust-1.88%2B-b7410e?style=flat-square&logo=rust&logoColor=white"> <img alt="CUDA: 12.8+" src="https://img.shields.io/badge/CUDA-12.8%2B-5a8f00?style=flat-square&logo=nvidia&logoColor=white"> <img alt="API: OpenAI + Anthropic" src="https://img.shields.io/badge/API-OpenAI%20%2B%20Anthropic-6a4ce2?style=flat-square"> <img alt="状态: 实验性" src="https://img.shields.io/badge/%E7%8A%B6%E6%80%81-%E5%AE%9E%E9%AA%8C%E6%80%A7-c26a00?style=flat-square">
+
+[快速上手](docs/zh-CN/getting-started.md) · [服务端说明](docs/zh-CN/server.md) · [架构设计](docs/zh-CN/architecture.md) · [性能测试](docs/zh-CN/performance.md) · [参与贡献](docs/zh-CN/contributing.md)
 
 [English](README.md) · [Tiếng Việt](README.vi.md) · **简体中文** · [日本語](README.ja.md)
+
+</div>
+
+---
 
 `rllm` 是一个用 Rust 和 CUDA 编写的大语言模型推理服务器，面向配备两张不对等 GPU 的单台工作站。它提供 [Qwen4-35B-A3B-FP8](https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8) 的文本与图像推理服务，兼容 OpenAI 和 Anthropic 的 HTTP 接口，编程 Agent 和各类 SDK 无需修改即可直接接入。
 
 大多数推理引擎会把模型均匀切分到多张规格相同的显卡上。如果你把一张 48 GB 显卡和一张 16 GB 显卡搭在一起，它们要么让小卡闲置，要么整体速度被小卡拖慢。`rllm` 的做法是将整个模型放在大卡（主卡）上，把适合小卡（副卡）的活分给它：提前于主卡读取长提示词的前若干层，以及处理图像编码。
 
+> [!IMPORTANT]
 > **状态：实验性。** 目前只适配了一个模型、一台参考机器，主要由一位开发者维护。它已经在这台机器上承担日常服务，但换到其他环境难免会遇到各种毛刺。欢迎提出想法、分享其他硬件上的实测数据，或者提交 Pull Request。
+
+## 两张卡如何分工
+
+```mermaid
+flowchart LR
+    A["你的 Agent 或 SDK"] --> S["HTTP 服务器"]
+    S --> M["主卡<br/>全部 40 层、KV 缓存、MTP 草稿"]
+    S --> P["副卡<br/>长提示词的前若干层、图像"]
+    P --> M
+    H["主机内存<br/>n-gram 表、前缀缓存"] <--> M
+    classDef main stroke:#257de0,stroke-width:3px
+    classDef second stroke:#f47230,stroke-width:3px
+    class M main
+    class P second
+```
 
 ## 功能特性
 
-- **兼容常用 API。** 支持 `/v1/chat/completions`、`/v1/completions`、`/v1/responses` 和 `/v1/messages`，提供流式输出、工具调用、思考过程、JSON Schema 输出、`logprobs` 和图像输入。
-- **利用模型自带的 MTP 层生成草稿 token。** 每轮最多生成 3 个草稿 token。调节器会根据文本内容和当前负载动态决定草稿深度。无论是否开启，输出结果都逐位一致。
-- **支持超长上下文。** 默认单次请求支持 262,144 个 token；在实验性的 4-bit KV 缓存格式下，最高可达 1,048,576 个 token。
-- **支持多会话并发。** 多个会话共享一个 KV 缓存页池，每页 2 MiB。之前的提示词前缀会缓存在主机内存的前缀缓存中，恢复时逐位一致。
-- **副卡掉线也能继续服务。** 如果副卡发生故障，文本生成仍会在主卡上独立继续。
-- **启动自检。** 启动时，服务器会将自身输出与已知正确的基准结果做比对；一旦不一致，就会拒绝提供服务。
+<table>
+<tr>
+<td width="50%" valign="top">
+
+**🔌 兼容常用 API**<br>支持 `/v1/chat/completions`、`/v1/completions`、`/v1/responses` 和 `/v1/messages`，提供流式输出、工具调用、思考过程、JSON Schema 输出、`logprobs` 和图像输入。
+
+</td>
+<td width="50%" valign="top">
+
+**⚡ 利用模型自带的 MTP 层生成草稿 token**<br>每轮最多生成 3 个草稿 token。调节器会根据文本内容和当前负载动态决定草稿深度。无论是否开启，输出结果都逐位一致。
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**📚 支持超长上下文**<br>默认单次请求支持 262,144 个 token；在实验性的 4-bit KV 缓存格式下，最高可达 1,048,576 个 token。
+
+</td>
+<td width="50%" valign="top">
+
+**👥 支持多会话并发**<br>多个会话共享一个 KV 缓存页池，每页 2 MiB。之前的提示词前缀会缓存在主机内存的前缀缓存中，恢复时逐位一致。
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**🛟 副卡掉线也能继续服务**<br>如果副卡发生故障，文本生成仍会在主卡上独立继续。
+
+</td>
+<td width="50%" valign="top">
+
+**✅ 启动自检**<br>启动时，服务器会将自身输出与已知正确的基准结果做比对；一旦不一致，就会拒绝提供服务。
+
+</td>
+</tr>
+</table>
 
 ## 性能表现
 
 2026 年 12 月 27 日，在同一台机器上通过 HTTP 与 vLLM 实测对比，双方均开启 MTP：
+
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/speed-zh-CN-dark.svg">
+  <img alt="条形图：六种场景下 rllm 相对于 vLLM 的速度。具体数字见下方表格。" src="docs/assets/speed-zh-CN-light.svg" width="860">
+</picture>
+
+</div>
+
+比值大于 1 表示 `rllm` 更快。它并非在所有场景下都领先：多会话长上下文并发时，最慢会话的生成速度仍然不如 vLLM。更多测试场景、环境配置以及落后的原因，请参阅[性能测试](docs/zh-CN/performance.md)。
+
+<details>
+<summary><b>以表格查看数据</b></summary>
 
 | 测试场景 | rllm | vLLM | rllm / vLLM |
 | --- | ---: | ---: | ---: |
@@ -30,7 +109,7 @@
 | 4 个编程 Agent 各带 16K 提示词，最慢会话，tok/s | 94.6 | 111.5 | **0.85** |
 | 4 个会话各带 86K 提示词，最慢会话，tok/s | 43.2 | 48.5 | **0.89** |
 
-比值大于 1 表示 `rllm` 更快。它并非在所有场景下都领先：多会话长上下文并发时，最慢会话的生成速度仍然不如 vLLM。更多测试场景、环境配置以及落后的原因，请参阅[性能测试](docs/zh-CN/performance.md)。
+</details>
 
 ## 运行要求
 

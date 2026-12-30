@@ -1,25 +1,104 @@
-# rllm
+<div align="center">
+
+<h1>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
+  <img alt="rllm" src="docs/assets/banner-light.svg" width="760">
+</picture>
+</h1>
+
+**Một máy trạm. Hai GPU không đồng đều. Mọi tầng của mô hình nằm trên card lớn, card nhỏ vẫn có việc thật để làm.**
+
+<a href="LICENSE"><img alt="giấy phép: MIT" src="https://img.shields.io/badge/gi%E1%BA%A5y%20ph%C3%A9p-MIT-257de0?style=flat-square"></a> <img alt="Rust: 1.88+" src="https://img.shields.io/badge/Rust-1.88%2B-b7410e?style=flat-square&logo=rust&logoColor=white"> <img alt="CUDA: 12.8+" src="https://img.shields.io/badge/CUDA-12.8%2B-5a8f00?style=flat-square&logo=nvidia&logoColor=white"> <img alt="API: OpenAI + Anthropic" src="https://img.shields.io/badge/API-OpenAI%20%2B%20Anthropic-6a4ce2?style=flat-square"> <img alt="trạng thái: thử nghiệm" src="https://img.shields.io/badge/tr%E1%BA%A1ng%20th%C3%A1i-th%E1%BB%AD%20nghi%E1%BB%87m-c26a00?style=flat-square">
+
+[Bắt đầu](docs/vi/getting-started.md) · [Máy chủ](docs/vi/server.md) · [Kiến trúc](docs/vi/architecture.md) · [Hiệu năng](docs/vi/performance.md) · [Đóng góp](docs/vi/contributing.md)
 
 [English](README.md) · **Tiếng Việt** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
+
+</div>
+
+---
 
 `rllm` là máy chủ suy luận LLM viết bằng Rust và CUDA, dành cho một máy trạm lắp hai GPU không đồng đều. Máy chủ phục vụ [Qwen4-35B-A3B-FP8](https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8) cho cả văn bản lẫn ảnh qua giao diện HTTP chuẩn OpenAI và Anthropic, nên các coding agent và SDK hoạt động ngay mà không cần sửa đổi.
 
 Hầu hết các runtime đều chia đều mô hình lên các card giống nhau. Khi ghép một card 48 GB với một card 16 GB, chúng hoặc bỏ không card nhỏ hoặc bị kéo chậm theo tốc độ của card nhỏ. `rllm` giữ toàn bộ mô hình trên card lớn hơn (card chính) và giao cho card phụ những việc vừa sức: đọc trước các tầng đầu của prompt dài cho card chính, và mã hóa ảnh.
 
+> [!IMPORTANT]
 > **Trạng thái: thử nghiệm.** Hiện mới có một mô hình, một máy tham chiếu và một người phát triển chính. Hệ thống đang chạy dịch vụ hằng ngày trên máy đó, nhưng trên máy khác, hãy lường trước là còn nhiều chỗ chưa hoàn thiện. Mọi ý tưởng, số đo trên phần cứng khác và pull request đều được hoan nghênh.
+
+## Hai card chia việc thế nào
+
+```mermaid
+flowchart LR
+    A["Agent hoặc SDK của bạn"] --> S["Máy chủ HTTP"]
+    S --> M["Card chính<br/>cả 40 tầng, KV cache, đoán trước bằng MTP"]
+    S --> P["Card phụ<br/>các tầng đầu của prompt dài, ảnh"]
+    P --> M
+    H["RAM của máy<br/>bảng n-gram, prefix cache"] <--> M
+    classDef main stroke:#257de0,stroke-width:3px
+    classDef second stroke:#f47230,stroke-width:3px
+    class M main
+    class P second
+```
 
 ## Tính năng chính
 
-- **Hỗ trợ các API phổ biến.** `/v1/chat/completions`, `/v1/completions`, `/v1/responses` và `/v1/messages`, hỗ trợ streaming, tool call, reasoning, xuất theo JSON schema, `logprobs` và ảnh.
-- **Đoán trước token bằng chính tầng MTP của mô hình.** Tối đa ba token mỗi vòng. Một bộ điều tiết sẽ chọn số token đoán trước dựa theo văn bản và tải hiện tại. Kết quả trả về trùng từng bit dù bật hay tắt.
-- **Xử lý ngữ cảnh dài.** Mặc định 262.144 token mỗi yêu cầu, và tối đa 1.048.576 token ở định dạng KV cache 4-bit thử nghiệm.
-- **Chạy nhiều phiên cùng lúc.** Các phiên dùng chung một vùng gồm các trang KV cache 2 MiB. Phần tiền tố prompt đã đọc được lưu trong kho tiền tố (prefix cache) trên RAM của máy và khôi phục trùng từng bit.
-- **Vẫn chạy khi mất card phụ.** Nếu card phụ gặp lỗi, việc sinh văn bản vẫn tiếp tục trên riêng card chính.
-- **Tự kiểm khi khởi động.** Lúc khởi chạy, máy chủ tự so sánh câu trả lời của mình với bộ đáp án chuẩn và sẽ không nhận yêu cầu nếu có sai lệch.
+<table>
+<tr>
+<td width="50%" valign="top">
+
+**🔌 Hỗ trợ các API phổ biến**<br>`/v1/chat/completions`, `/v1/completions`, `/v1/responses` và `/v1/messages`, hỗ trợ streaming, tool call, reasoning, xuất theo JSON schema, `logprobs` và ảnh.
+
+</td>
+<td width="50%" valign="top">
+
+**⚡ Đoán trước token bằng chính tầng MTP của mô hình**<br>Tối đa ba token mỗi vòng. Một bộ điều tiết sẽ chọn số token đoán trước dựa theo văn bản và tải hiện tại. Kết quả trả về trùng từng bit dù bật hay tắt.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**📚 Xử lý ngữ cảnh dài**<br>Mặc định 262.144 token mỗi yêu cầu, và tối đa 1.048.576 token ở định dạng KV cache 4-bit thử nghiệm.
+
+</td>
+<td width="50%" valign="top">
+
+**👥 Chạy nhiều phiên cùng lúc**<br>Các phiên dùng chung một vùng gồm các trang KV cache 2 MiB. Phần tiền tố prompt đã đọc được lưu trong kho tiền tố (prefix cache) trên RAM của máy và khôi phục trùng từng bit.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**🛟 Vẫn chạy khi mất card phụ**<br>Nếu card phụ gặp lỗi, việc sinh văn bản vẫn tiếp tục trên riêng card chính.
+
+</td>
+<td width="50%" valign="top">
+
+**✅ Tự kiểm khi khởi động**<br>Lúc khởi chạy, máy chủ tự so sánh câu trả lời của mình với bộ đáp án chuẩn và sẽ không nhận yêu cầu nếu có sai lệch.
+
+</td>
+</tr>
+</table>
 
 ## Tốc độ thực tế
 
 So với vLLM trên cùng một máy, qua HTTP, cả hai đều bật MTP, đo ngày 27 tháng 12 năm 2026:
+
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/speed-vi-dark.svg">
+  <img alt="Biểu đồ cột: tốc độ của rllm so với vLLM trong sáu trường hợp. Số liệu nằm ở bảng bên dưới." src="docs/assets/speed-vi-light.svg" width="860">
+</picture>
+
+</div>
+
+Tỉ lệ lớn hơn 1 nghĩa là `rllm` nhanh hơn. Tuy nhiên không phải lúc nào cũng nhanh hơn: khi chạy nhiều phiên dài, phiên chậm nhất của `rllm` sinh token chậm hơn vLLM. Các trường hợp đo khác, cấu hình đo và lý do thua được ghi trong [Hiệu năng](docs/vi/performance.md).
+
+<details>
+<summary><b>Xem số liệu dạng bảng</b></summary>
 
 | Trường hợp | rllm | vLLM | rllm / vLLM |
 | --- | ---: | ---: | ---: |
@@ -30,7 +109,7 @@ So với vLLM trên cùng một máy, qua HTTP, cả hai đều bật MTP, đo n
 | Bốn coding agent với prompt 16K, phiên chậm nhất, tok/s | 94,6 | 111,5 | **0,85** |
 | Bốn phiên với prompt 86K, phiên chậm nhất, tok/s | 43,2 | 48,5 | **0,89** |
 
-Tỉ lệ lớn hơn 1 nghĩa là `rllm` nhanh hơn. Tuy nhiên không phải lúc nào cũng nhanh hơn: khi chạy nhiều phiên dài, phiên chậm nhất của `rllm` sinh token chậm hơn vLLM. Các trường hợp đo khác, cấu hình đo và lý do thua được ghi trong [Hiệu năng](docs/vi/performance.md).
+</details>
 
 ## Yêu cầu
 

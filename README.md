@@ -1,25 +1,104 @@
-# rllm
+<div align="center">
+
+<h1>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
+  <img alt="rllm" src="docs/assets/banner-light.svg" width="760">
+</picture>
+</h1>
+
+**One workstation. Two unequal GPUs. Every layer on the big one, real work for the small one.**
+
+<a href="LICENSE"><img alt="license: MIT" src="https://img.shields.io/badge/license-MIT-257de0?style=flat-square"></a> <img alt="Rust: 1.88+" src="https://img.shields.io/badge/Rust-1.88%2B-b7410e?style=flat-square&logo=rust&logoColor=white"> <img alt="CUDA: 12.8+" src="https://img.shields.io/badge/CUDA-12.8%2B-5a8f00?style=flat-square&logo=nvidia&logoColor=white"> <img alt="API: OpenAI + Anthropic" src="https://img.shields.io/badge/API-OpenAI%20%2B%20Anthropic-6a4ce2?style=flat-square"> <img alt="status: experimental" src="https://img.shields.io/badge/status-experimental-c26a00?style=flat-square">
+
+[Getting started](docs/en/getting-started.md) · [Server](docs/en/server.md) · [Architecture](docs/en/architecture.md) · [Performance](docs/en/performance.md) · [Contributing](docs/en/contributing.md)
 
 **English** · [Tiếng Việt](README.vi.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
+
+</div>
+
+---
 
 `rllm` is an LLM inference server written in Rust and CUDA for a single workstation with two unequal GPUs. It serves [Qwen4-35B-A3B-FP8](https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8), text and images, behind the OpenAI and Anthropic HTTP interfaces, so coding agents and SDKs work without changes.
 
 Most runtimes split a model evenly across equal cards. If you pair a 48 GB card with a 16 GB one, they either leave the smaller card idle or slow down to its pace. `rllm` keeps the whole model on the larger card, the main card, and gives the second card work that suits it: reading the first layers of long prompts ahead of the main card, and encoding images.
 
+> [!IMPORTANT]
 > **Status: experimental.** One model, one reference machine, one main developer so far. It runs a daily service there, but expect rough edges anywhere else. Ideas, measurements on other hardware and pull requests are all welcome.
+
+## How the two cards share the work
+
+```mermaid
+flowchart LR
+    A["Your agent or SDK"] --> S["HTTP server"]
+    S --> M["Main card<br/>all 40 layers, KV cache, MTP drafts"]
+    S --> P["Second card<br/>first layers of long prompts, images"]
+    P --> M
+    H["Host memory<br/>n-gram table, prefix cache"] <--> M
+    classDef main stroke:#257de0,stroke-width:3px
+    classDef second stroke:#f47230,stroke-width:3px
+    class M main
+    class P second
+```
 
 ## What it does
 
-- **Speaks the common APIs.** `/v1/chat/completions`, `/v1/completions`, `/v1/responses` and `/v1/messages`, with streaming, tool calls, reasoning, JSON schema output, `logprobs` and images.
-- **Drafts tokens with the model's own MTP layer.** Up to three per round. A governor chooses the draft depth from the text and load. Answers are bit-identical whether it is on or off.
-- **Holds long contexts.** 262,144 tokens per request by default, and up to 1,048,576 in an experimental 4-bit KV cache format.
-- **Runs several sessions at once.** They share a pool of 2 MiB KV cache pages. Earlier prompt prefixes are kept in the prefix cache in host memory and restored bit for bit.
-- **Survives losing the second card.** If the second card fails, text generation continues on the main card alone.
-- **Checks itself.** At startup, the server compares its own answers with known-good ones and does not serve if they differ.
+<table>
+<tr>
+<td width="50%" valign="top">
+
+**🔌 Speaks the common APIs**<br>`/v1/chat/completions`, `/v1/completions`, `/v1/responses` and `/v1/messages`, with streaming, tool calls, reasoning, JSON schema output, `logprobs` and images.
+
+</td>
+<td width="50%" valign="top">
+
+**⚡ Drafts tokens with the model's own MTP layer**<br>Up to three per round. A governor chooses the draft depth from the text and load. Answers are bit-identical whether it is on or off.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**📚 Holds long contexts**<br>262,144 tokens per request by default, and up to 1,048,576 in an experimental 4-bit KV cache format.
+
+</td>
+<td width="50%" valign="top">
+
+**👥 Runs several sessions at once**<br>They share a pool of 2 MiB KV cache pages. Earlier prompt prefixes are kept in the prefix cache in host memory and restored bit for bit.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**🛟 Survives losing the second card**<br>If the second card fails, text generation continues on the main card alone.
+
+</td>
+<td width="50%" valign="top">
+
+**✅ Checks itself**<br>At startup, the server compares its own answers with known-good ones and does not serve if they differ.
+
+</td>
+</tr>
+</table>
 
 ## How fast is it
 
 Against vLLM on the same machine, over HTTP, both with MTP on, 27 December 2026:
+
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/speed-en-dark.svg">
+  <img alt="Bar chart: speed of rllm relative to vLLM in six cases. The table below has the numbers." src="docs/assets/speed-en-light.svg" width="860">
+</picture>
+
+</div>
+
+A ratio above 1 means `rllm` is faster. It is not faster everywhere: with several long sessions, its slowest session generates more slowly than vLLM's. More cases, the setup, and the reasons for the losses are in [Performance](docs/en/performance.md).
+
+<details>
+<summary><b>The same numbers as a table</b></summary>
 
 | Case | rllm | vLLM | rllm / vLLM |
 | --- | ---: | ---: | ---: |
@@ -30,7 +109,7 @@ Against vLLM on the same machine, over HTTP, both with MTP on, 27 December 2026:
 | Four coding agents with 16K prompts, slowest session, tok/s | 94.6 | 111.5 | **0.85** |
 | Four sessions with 86K prompts, slowest session, tok/s | 43.2 | 48.5 | **0.89** |
 
-A ratio above 1 means `rllm` is faster. It is not faster everywhere: with several long sessions, its slowest session generates more slowly than vLLM's. More cases, the setup, and the reasons for the losses are in [Performance](docs/en/performance.md).
+</details>
 
 ## What you need
 

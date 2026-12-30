@@ -1,0 +1,91 @@
+# Everything that needs no card. The tests on a card are run by hand: docs/en/contributing.md.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  # The version of tools/target/Dockerfile, so that a new clippy does not fail an old commit.
+  RUST: "1.100.0"
+
+jobs:
+  rust:
+    name: Format, clippy, tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install "$RUST" --profile minimal --component clippy,rustfmt && rustup default "$RUST"
+      - run: cargo fmt --all -- --check
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: rust-${{ env.RUST }}-${{ hashFiles('Cargo.lock') }}
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo clippy --locked -p rllm-server --all-targets --features testing -- -D warnings
+      - run: cargo test --locked --workspace --no-fail-fast
+
+  oldest-rust:
+    name: Builds with Rust 1.88
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.88.0 --profile minimal && rustup default 1.88.0
+      - run: cargo check --locked --workspace
+
+  tools:
+    name: Tests of the tools
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - run: pip install numpy pillow
+      # Each file on its own, several at once: most of the time is spent waiting. A file that fails is named with its output.
+      - name: Run them
+        run: |
+          one() {
+            log=$(mktemp)
+            if (cd "$(dirname "$1")" && timeout 1200 python -B "$(basename "$1")") > "$log" 2>&1; then
+              echo "ok      $1  $(grep -E '^(Ran|OK)' "$log" | tr '\n' ' ')"
+            else
+              echo "FAILED  $1"; tail -n 60 "$log"; exit 1
+            fi
+          }
+          export -f one
+          git ls-files 'tools/**/test_*.py' tools/capture/selftest.py | xargs -P 8 -I{} bash -c 'one {}'
+
+  image:
+    name: The service image, with a stand-in for CUDA
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker pull ubuntu:24.04 && docker pull buildpack-deps:24.04
+      - run: python3 -B tools/target/ref/test_service_docker.py
+        env:
+          RLLM_TEST_DOCKER: "1"
+          RLLM_TEST_CC_IMAGE: buildpack-deps:24.04

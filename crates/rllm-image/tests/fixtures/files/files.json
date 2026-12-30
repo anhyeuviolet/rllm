@@ -1,0 +1,252 @@
+{
+ "pillow": "11.3.0",
+ "libjpeg_turbo": "3.1.1",
+ "webp": "1.5.0",
+ "files": {
+  "alpha.png": {
+   "bytes": 440,
+   "sha256": "d3908cf55beb4cf626128ae3c10bbb747d05bbdcd35c82836637a545d33a9e04",
+   "format": "PNG",
+   "mode": "RGBA",
+   "width": 160,
+   "height": 96,
+   "rgb_sha256": "b7892433574a4f9b330c7083200336891d31a17aafcfee7247a6c2b36e99a24c"
+  },
+  "alpha.webp": {
+   "bytes": 494,
+   "sha256": "e74e0a2414b4ae3cd2d955721abafd7bd1b90316c54890e7ea355c3bf6d8c09f",
+   "format": "WEBP",
+   "mode": "RGBA",
+   "width": 160,
+   "height": 96,
+   "rgb_sha256": "b7892433574a4f9b330c7083200336891d31a17aafcfee7247a6c2b36e99a24c"
+  },
+  "cmyk.jpg": {
+   "bytes": 4078,
+   "sha256": "2bb8a4fcd8a5372f3d2628f6d66c91faa0d757f6ff45ff56dfade3805080849a",
+   "format": "JPEG",
+   "mode": "CMYK",
+   "width": 160,
+   "height": 96,
+   "rgb_sha256": "ee27a109b1983b2c33bc2a1f591650ab5753925e516b93d9c0513b05905fd808"
+  },
+  "cut.jpg": {
+   "bytes": 1096,
+   "sha256": "fe24accd65765def15f437f8a083293154dcca5ad9b861512a124ba292266534",
+   "format": "JPEG",
+   "mode": "RGB",
+   "error": "OSError: image file is truncated (2 bytes not processed)"
+  },
+  "cut.png": {
+   "bytes": 203,
+   "sha256": "b6f8d73823fca7d48d5c71b6ae8de22599f68da112bd6ab279cb851b0b8e1d52",
+   "format": "PNG",
+   "mode": "RGB",
+   "error": "OSError: image file is truncated"
+  },
+  "empty.png": {
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "error": "UnidentifiedImageError: cannot identify image file"
+  },
+  "gray.jpg": {
+   "bytes": 1419,
+   "sha256": "a54e7a60bd37d33907fca4f8b8f69d1bc7162c208aedd07fe7a358e839340d50",
+   "format": "JPEG",
+   "mode": "L",
+   "width": 160,
+   "height": 96,
+   "rgb_sha256": "823fbb9c37292bcf857422c06d0c37a6a755b19838f9e079fc73552abe2fb55b"
+  },
+  "gray.png": {
+   "bytes": 1423,
+   "sha256": "cf306e92d86bea35cce44e1bddb3e9efb28f3d742ff3397d1e8367c05fd0404a",
+   "format": "PNG",
+   "mode": "L",
+   "width": 160,
+   "height": 96,
+   "rgb_sha256": "8202f1a47603f01838ca50c40c9599f7c29257fe71e6d213b7430a3f431bdd94"
+  },
+  "gray16.png": {
+   "bytes": 312,
+   "sha256": "0cba8c56dcf56aa1dc9a796dcf2b4e1a1fe9fe8f4d8c5a31a8335358cb5d3ade",
+   "format": "PNG",
+   "mode": "I;16",
+   "width": 160,
+   "height": 96,
+   "rgb_sha256": "d1e496ab77d0c9e820a21f12156c118c8b76ebb6d392034fd8253bb6a76da2e1"
+  },
+  "gray_alpha.png": {
+   "bytes": 1760,
+   "sha256": "26ed3834b7c6563db8a4e56e07439e937c61eb90c277f0ce501b68805b3f4e75",
+   "format": "PNG",
+   "mode": "LA",
+   "width": 160,
+   "height": 96,
+   "rgb_sha256": "8d5bac73299efe70a25336fcee9b72e1ce7995ab9fa506165e5ca3e78aff53b9"
+  },
+  "lossless.webp": {
+   "bytes": 156,
+   "sha256": "d8cffcb0bab0b0fb2f59085756bfbdddcb93a00b947fa37f5b4571b29d5b4a03",
+   "format": "WEBP",
+   "mode": "RGB",
+   "width": 160,
+   "height": 96,
+   "rgb_sha256": "689b53ea7c70e533f221a2c594f0b990f5154e32af25c8b9eda8427e5ede13a9"
+  },
+  "lossy.webp": {
+   "bytes": 788,
+   "sha256": "db9cef9a5fc40499a72b3946a12a03e41ae5bf197ede7fbf2bc7ddf4cde636fa",
+   "format": "WEBP",
+   "mode": "RGB",
+   "width": 160,
+   "height": 96,
+   "rgb_sha256": "004619262ec0443cf12e16a62147a47e5716e1de1cb79b1549b38e31e253d4ad"
+  },
+  "moving.gif": {
+   "bytes": 6152,
+   "sha256": "2ec5d269cea62bf74bde4fcc408c706283a4c84b1beff8c20606d88ebe3a4913",
+   "format": "GIF",
+   "mode": "P",
+   "width": 160,
+   "height": 96,
+   "rgb_sha256": "3ce7c1ad5ff854f2a1d1d82cb0cec5be9960040699f673babab0120a677b8a21"
+  },
+  "moving.png": {
+   "bytes": 764,
+   "sha256": "4a05465292335c36434866f75ebdc2d211839938b0a7147cab85dfcc85254ebc",
+   "format": "PNG",
+   "mode": "RGB",
+   "width": 160,
+   "height": 96,
+   "rgb_sha256": "689b53ea7c70e533f221a2c594f0b990f5154e32af25c8b9eda8427e5ede13a9"
+  },
+  "not_an_image.png": {
+   "bytes": 23,
+   "sha256": "802e082931ed6aa8e1d8ac98642826822859a267fab09b584b7d338a7c61749b",
+   "error": "UnidentifiedImageError: cannot identify image file"
+  },
+  "one_bit.png": {
+   "bytes": 1964,
+   "sha256": "a1d9a93900957a489fa02cfd2fd1d441fa8046d1031c32d7f1df6643328b456f",
+   "format": "PNG",
+   "mode": "1",
+   "width": 160,
+   "height": 96,
+   "rgb_sha256": "210c8008ac43b356606392319f0dcfcbf8ca2ad2b0aff1b38214f57333bfa946"
+  },
+  "palette.png": {
+   "bytes": 666,
+   "sha256": "9ba80dce0aae9f6b2a5c76f9e20c933701b89b885c56a0992d3a1539997415e6",
+   "format": "PNG",
+   "mode": "P",
+   "width": 160,
+   "height": 96,
+   "rgb_sha256": "ffdf966e7cdca5f686490a8a598b63bb5253c3cce820fc9f918c7ccf4ae1815d"
+  },
+  "palette_hole.png": {
+   "bytes": 682,
+   "sha256": "ad6ec13f3859d6c34fbf14bdd3d43c73c41fdb7cdfc42bca869f1424d7ae2225",
+   "format": "PNG",
+   "mode": "P",
+   "width": 160,
+   "height": 96,
+   "rgb_sha256": "4fd9c5b8c16afa46d7abf5b28c2586230f8ff7cd41b60c5a2b2abb4d320fcfaa"
+  },
+  "plain.bmp": {
+   "bytes": 46134,
+   "sha256": "405ffbf865ef36a6b47b3b89425923d4acd6e9973529afe32e6395392dc9f0aa",
+   "format": "BMP",
+   "mode": "RGB",
+   "width": 160,
+   "height": 96,
+   "rgb_sha256": "689b53ea7c70e533f221a2c594f0b990f5154e32af25c8b9eda8427e5ede13a9"
+  },
+  "plain.png": {
+   "bytes": 406,
+   "sha256": "64e796d8c75f804ee7d16717923bd1813064c10c5d9cf2e1a6f89dc09459f52f",
+   "format": "PNG",
+   "mode": "RGB",
+   "width": 160,
+   "height": 96,
+   "rgb_sha256": "689b53ea7c70e533f221a2c594f0b990f5154e32af25c8b9eda8427e5ede13a9"
+  },
+  "plain.tiff": {
+   "bytes": 46220,
+   "sha256": "22e74901dfa9bd1dd020a149f9d2fa5d1da9180346cf14fdaccdcbd80b659608",
+   "format": "TIFF",
+   "mode": "RGB",
+   "width": 160,
+   "height": 96,
+   "rgb_sha256": "689b53ea7c70e533f221a2c594f0b990f5154e32af25c8b9eda8427e5ede13a9"
+  },
+  "progressive.jpg": {
+   "bytes": 1342,
+   "sha256": "f9840d96572134c6df0be4c02e583d6eaee60337783c926c39409b41ea6106df",
+   "format": "JPEG",
+   "mode": "RGB",
+   "width": 160,
+   "height": 96,
+   "rgb_sha256": "f6b9466b903dad64acd9144cf3ff7e8bde95b8d01b29accb59f5b25e190cdedd"
+  },
+  "promises_much.png": {
+   "bytes": 69,
+   "sha256": "d64d14d1a3522f2d25d3f1b1778d48d287d7fb5abc371dc5ddc142d216c6bae0",
+   "error": "DecompressionBombError: Image size (900000000 pixels) exceeds limit of 178956970 pixels, could be decompression bomb DOS attack."
+  },
+  "q90.jpg": {
+   "bytes": 2193,
+   "sha256": "72681d9f8f25b26b38245ec0d2ae671c5b0e51aac00d1f09f568e595166b8349",
+   "format": "JPEG",
+   "mode": "RGB",
+   "width": 160,
+   "height": 96,
+   "rgb_sha256": "90892318392b9d35ae72698598f1813a5abeae578ca2792709b1d81b9ec93671"
+  },
+  "q90_444.jpg": {
+   "bytes": 3271,
+   "sha256": "f540c4d219ce95187a9b6a56b462a1d9435a0b12944d42e3a6b0ebc05091d832",
+   "format": "JPEG",
+   "mode": "RGB",
+   "width": 160,
+   "height": 96,
+   "rgb_sha256": "63970f985fe6b6aee44c6c1932cca141af63b103e0b4418201b1ed8fb7dabf41"
+  },
+  "rgb_hole.png": {
+   "bytes": 424,
+   "sha256": "975edf61f9baebbf8ccc80a252f7a8770c4365a7a1c53daa12ccc76aeabf1e65",
+   "format": "PNG",
+   "mode": "RGB",
+   "width": 160,
+   "height": 96,
+   "rgb_sha256": "7085e285c6f09bc9998f34d481510734fb381d826b56dc6650dd4eca90ed2277"
+  },
+  "still.gif": {
+   "bytes": 5929,
+   "sha256": "ea3696a987b5174cdec7c328b5ec2e15d21ae87abd37028d033d9d7661c1086d",
+   "format": "GIF",
+   "mode": "P",
+   "width": 160,
+   "height": 96,
+   "rgb_sha256": "3ce7c1ad5ff854f2a1d1d82cb0cec5be9960040699f673babab0120a677b8a21"
+  },
+  "turned.jpg": {
+   "bytes": 3022,
+   "sha256": "d52dd608efa77ecc5bbd31662d271ed4ed9c821630a7c5ee300604d5015c8a2e",
+   "format": "JPEG",
+   "mode": "RGB",
+   "width": 96,
+   "height": 160,
+   "rgb_sha256": "9148d6f0ac88be74d7d6bdf5c427bfe292e0cea9f78dad69a2950f9e7ff45175"
+  },
+  "turned.png": {
+   "bytes": 444,
+   "sha256": "cab8e01b1b0eba4696ba4b3e3276f74fb71f2172548cb061f3feae3b980a2dba",
+   "format": "PNG",
+   "mode": "RGB",
+   "width": 96,
+   "height": 160,
+   "rgb_sha256": "3a6cdde5591c280375d0392883fd93f1f4298665cee5b75b7897a7552919cec0"
+  }
+ }
+}

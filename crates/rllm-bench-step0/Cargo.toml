@@ -1,0 +1,12 @@
+[package]
+name = "rllm-bench-step0"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Step 0 hardware validation micro-benchmark for heterogeneous Blackwell GPU pooling"
+
+[dependencies]
+rllm-pool.workspace = true
+rllm-cuda.workspace = true
+cudarc.workspace = true

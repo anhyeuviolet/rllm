@@ -1,0 +1,60 @@
+{
+ "queries": 39990,
+ "over_budget": 19480,
+ "alt_selects_differently": 333,
+ "pieces_select_differently": {
+  "256": 10327,
+  "255": 10302
+ },
+ "largest_score_change": 0.0021414649672806263,
+ "alt_block_changes": {
+  "linear_attn.out": {
+   "rel_l2": 0.004064721055328846,
+   "max_abs_over_max_ref": 0.006635273972602739
+  },
+  "linear_attn.conv_states.0": {
+   "rel_l2": 0.0003327611484564841,
+   "max_abs_over_max_ref": 0.006329113924050633
+  },
+  "linear_attn.recurrent_states.0": {
+   "rel_l2": 0.0003949029778596014,
+   "max_abs_over_max_ref": 0.0013406678924369783
+  },
+  "pieces of 256: linear_attn.out": {
+   "rel_l2": 0.0054053752683103085,
+   "max_abs_over_max_ref": 0.011560693641618497
+  },
+  "pieces of 255: linear_attn.out": {
+   "rel_l2": 0.004829676356166601,
+   "max_abs_over_max_ref": 0.00898972602739726
+  },
+  "self_attn.out": {
+   "rel_l2": 0.005032681860029697,
+   "max_abs_over_max_ref": 0.00691793893129771
+  },
+  "self_attn.keys": {
+   "rel_l2": 0.0001704208116279915,
+   "max_abs_over_max_ref": 0.004484304932735426
+  },
+  "self_attn.values": {
+   "rel_l2": 0.00011521186388563365,
+   "max_abs_over_max_ref": 0.0024271844660194173
+  },
+  "self_attn.compressed_states.indexer": {
+   "rel_l2": 0.0002046315639745444,
+   "max_abs_over_max_ref": 0.005434782608695652
+  },
+  "self_attn.compression_tails.indexer": {
+   "rel_l2": 0.0,
+   "max_abs_over_max_ref": 0.0
+  },
+  "pieces of 256: self_attn.out": {
+   "rel_l2": 0.005014783702790737,
+   "max_abs_over_max_ref": 0.00993217054263566
+  },
+  "pieces of 255: self_attn.out": {
+   "rel_l2": 0.004977512639015913,
+   "max_abs_over_max_ref": 0.00993217054263566
+  }
+ }
+}

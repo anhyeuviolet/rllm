@@ -1,0 +1,100 @@
+# rllm as a service. Started by tools/target/rllm-service.sh, which sets the variables and checks the
+# cards first; after that `docker start tiny-rllm` and `docker stop tiny-rllm` are enough.
+#
+# The project has a name of its own: when two services share a project name, `up` of one removes the
+# container of the other.
+#
+#   RLLM_GPU            UUID of the main card
+#   RLLM_PEER_GPU       UUID of the second card. Empty: one card. The container then sees the main card
+#                       only and the server says "front select: state=absent". Has to be set, also
+#                       when it is empty, so that nobody gets one card by forgetting it
+#   RLLM_MANIFEST       directory of the manifest that belongs to the checkpoint
+#   RLLM_KEY_ENV_FILE   env file with the line NINFER_KEY=... It is mounted, not read by compose: the
+#                       value is in no `docker inspect`, no `docker compose config` and no log
+#   RLLM_PORT           default 18082, for tests. The port of the service, 8082, only by its name
+#   RLLM_HOST           default 127.0.0.1. 0.0.0.0 for the service
+#   RLLM_MODEL          the name clients call the model by, default qwen4-35b-a3b
+#   RLLM_UID, RLLM_GID  who runs the server: has to be able to read the key file and the manifest
+#   RLLM_LAYER_FLAGS    the flags of the MTP layer, before RLLM_SERVER_FLAGS. rllm-service.sh sets them from RLLM_MTP:
+#                       --mtp --kv-pages 4110 --min-capacity 786432 --workspace-mib 512 by default,
+#                       empty with RLLM_MTP=off. Has to be set, also when it is empty, so that nobody serves without drafts by forgetting it
+#   RLLM_VISION_FLAGS   the flags of images, before --drain. rllm-service.sh sets them from RLLM_VISION: --no-vision by
+#                       default, --prefix-cache-gib 7 with RLLM_VISION=on. Has to be set, also when it is empty, so that nobody serves
+#                       images by forgetting it
+name: tiny-rllm
+services:
+  rllm:
+    image: ${RLLM_RUNTIME_IMAGE:-tiny-rllm:local}
+    pull_policy: never
+    container_name: tiny-rllm
+    network_mode: host
+    # Reaps what is left and passes TERM on to the entrypoint.
+    init: true
+    user: "${RLLM_UID:-10001}:${RLLM_GID:-10001}"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      RLLM_PORT: "${RLLM_PORT:-18082}"
+      RLLM_KEY_FILE: /run/rllm-key.env
+      RLLM_KEY_NAME: "${RLLM_KEY_NAME:-NINFER_KEY}"
+      RLLM_LD_TRACE: "${RLLM_LD_TRACE:-}"
+    # Arguments of the server after the entrypoint. One string, so that empty variables vanish.
+    command: >-
+      /ckpt /manifest
+      --listen ${RLLM_HOST:-127.0.0.1}:${RLLM_PORT:-18082}
+      --model ${RLLM_MODEL:-qwen4-35b-a3b}
+      --gpu ${RLLM_GPU:?UUID of the main card}
+      ${RLLM_VISION_FLAGS?flags of images or empty, set by the service script}
+      --drain ${RLLM_DRAIN:-30}
+      ${RLLM_LAYER_FLAGS?flags of the MTP layer or empty, set by the service script}
+      ${RLLM_SERVER_FLAGS:-}
+    volumes:
+      # create_host_path false: a wrong path is an error, not a new empty directory.
+      - {type: bind, source: "${RLLM_CKPT:-/mnt/models/qwen4-35b-a3b-fp8}", target: /ckpt, read_only: true, bind: {create_host_path: false}}
+      - {type: bind, source: "${RLLM_MANIFEST:?directory of the manifest}", target: /manifest, read_only: true, bind: {create_host_path: false}}
+      - {type: bind, source: "${RLLM_KEY_ENV_FILE:?env file with the key}", target: /run/rllm-key.env, read_only: true, bind: {create_host_path: false}}
+      # Compiled kernels, so that a new container does not compile them again.
+      - {type: volume, source: cache, target: /cache}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              # One string with a comma: docker joins the list with commas anyway, and a list entry
+              # cannot vanish when there is no second card.
+              device_ids: ["${RLLM_GPU:?UUID of the main card}${RLLM_PEER_GPU:+,${RLLM_PEER_GPU}}"]
+              capabilities: [gpu]
+    # 16 GiB of kept prefixes + 1.5 GiB that the store may take beside them
+    # + 0.8 GiB when loaded = 18.3 GiB, and the n-gram table, 19.1 GiB of mapped file that has to stay in
+    # memory and counts here: 37.4 GiB. The rest of 48 is room to load in. The machine has 60.8. Above
+    # the limit the kernel ends this server (code 137, it starts again) and nothing else on the machine.
+    # Bodies parsed at once take up to 9.5 GiB more (4 of 2.4, src/policy.rs): 46.9 GiB, 1.1 left.
+    # Images (RLLM_VISION=on) take up to --image-ram-mib (4096) + --image-decode-mib (5120) + the cache of
+    # vectors (256 MiB) = 9.25 GiB more by default: 56.2 GiB, over the limit. So rllm-service.sh gives the kept
+    # prefixes 7 GiB instead of 16 with images: 47.2 GiB. It adds up this sum
+    # before it makes a container (memory_fits) and refuses flags that do not fit.
+    mem_limit: ${RLLM_MEMORY:-48g}
+    memswap_limit: ${RLLM_MEMORY:-48g}
+    ulimits:
+      # The driver pins the staging buffers itself, and the runs until now did without; it costs nothing.
+      memlock: {soft: -1, hard: -1}
+      # A core file would hold what clients wrote.
+      core: {soft: 0, hard: 0}
+    # No shm_size: neither the server nor its libraries use /dev/shm.
+    # Longer than --drain plus the prompt that is being read and 10 s to give the cards back.
+    stop_grace_period: ${RLLM_STOP_GRACE:-90s}
+    # The entrypoint decides which end is worth a restart: see runtime/entrypoint.sh.
+    restart: unless-stopped
+    # 250 MB of log at most: five files of 50 MB, the oldest goes. A request is a line or two, a stall of the
+    # drafts one line in ten minutes at most.
+    logging:
+      driver: json-file
+      options: {max-size: 50m, max-file: "5"}
+    labels:
+      # RLLM_SESSION names the run: whoever started it finds its containers through this label.
+      rllm.session: "${RLLM_SESSION:-}"
+      # The cards as they were asked for. Refuses to go on when the second one was not named at all.
+      rllm.cards: "${RLLM_GPU:?UUID of the main card} ${RLLM_PEER_GPU?UUID of the second card, or empty for one card}"
+volumes:
+  cache:
+    name: tiny-rllm-cache

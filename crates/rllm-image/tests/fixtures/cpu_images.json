@@ -1,0 +1,343 @@
+{
+ "halves": {
+  "input": [
+   64,
+   64,
+   3
+  ],
+  "resized": [
+   256,
+   256
+  ],
+  "grid_thw": [
+   1,
+   16,
+   16
+  ],
+  "patches": 256,
+  "tokens": 64,
+  "resized_sha256": "63552274104effa0f0ada15ada8c9cd144b9b4ecfef169a606679ec3f196b507",
+  "patches_sha256": "97e74a5464d5af08f42892322f88b8878bc9a0526e1b7fcaf0a340940abd39d5",
+  "end_to_end": {
+   "position table as vLLM": [
+    0.05636190967605533,
+    0.07035175879396985
+   ],
+   "alt": [
+    0.051837845089270834,
+    0.11683417085427136
+   ],
+   "eager": [
+    0.049262707041422486,
+    0.05464824120603015
+   ]
+  },
+  "feature_norm": 2.002624034881592,
+  "seconds": 214.4
+ },
+ "dot": {
+  "input": [
+   1,
+   1,
+   3
+  ],
+  "resized": [
+   256,
+   256
+  ],
+  "grid_thw": [
+   1,
+   16,
+   16
+  ],
+  "patches": 256,
+  "tokens": 64,
+  "resized_sha256": "b6305eb981bfb1ab9f0309c7a291ce468715af32d7d86637f6650f0e02ab22b9",
+  "patches_sha256": "84519340ca7fd74234e9460d9e16144b41cedeeb28bd4ad0a48b715b2f1887c0",
+  "end_to_end": {
+   "position table as vLLM": [
+    0.03164086536421745,
+    0.038527397260273974
+   ],
+   "alt": [
+    0.03278810740755094,
+    0.04355736301369863
+   ],
+   "eager": [
+    0.032918714530277025,
+    0.03767123287671233
+   ]
+  },
+  "feature_norm": 1.8339853286743164,
+  "seconds": 206.8
+ },
+ "gradient": {
+  "input": [
+   256,
+   256,
+   3
+  ],
+  "resized": [
+   256,
+   256
+  ],
+  "grid_thw": [
+   1,
+   16,
+   16
+  ],
+  "patches": 256,
+  "tokens": 64,
+  "resized_sha256": "950051c966c26dc8577077089b27e90c83eac75c29be4b3eefc58f4fe28189c6",
+  "patches_sha256": "f6da4453eeb21c02f85a8cf79025d5ff28f3fa5d2061f3db91ecd6499f85f754",
+  "end_to_end": {
+   "position table as vLLM": [
+    0.051718084443669037,
+    0.07191780821917808
+   ],
+   "alt": [
+    0.036773150592528926,
+    0.052226027397260275
+   ],
+   "eager": [
+    0.05355474045510376,
+    0.10102739726027397
+   ]
+  },
+  "feature_norm": 3.2849929332733154,
+  "seconds": 214.6
+ },
+ "text": {
+  "input": [
+   500,
+   700,
+   3
+  ],
+  "resized": [
+   512,
+   704
+  ],
+  "grid_thw": [
+   1,
+   32,
+   44
+  ],
+  "patches": 1408,
+  "tokens": 352,
+  "resized_sha256": "c0f831a9ff7776b6224a8807312f27dbdcf7f1ab6023f09ae5c79e5fa2382596",
+  "patches_sha256": "d2f5b199711542bdfce3baf435b7941d2c969d18f1e2ea3905e7e31b1a47ff4f",
+  "end_to_end": {
+   "position table as vLLM": [
+    0.028987340649893036,
+    0.10860655737704918
+   ],
+   "alt": [
+    0.021808724208452944,
+    0.08811475409836066
+   ],
+   "eager": [
+    0.02967596631391754,
+    0.1247438524590164
+   ]
+  },
+  "feature_norm": 4.2024688720703125,
+  "seconds": 1574.8
+ },
+ "wide": {
+  "input": [
+   16,
+   3200,
+   3
+  ],
+  "resized": [
+   32,
+   3648
+  ],
+  "grid_thw": [
+   1,
+   2,
+   228
+  ],
+  "patches": 456,
+  "tokens": 114,
+  "resized_sha256": "b52e16155266456112b67fa8298a71c4aaa555130529aa01fc3a4cdc08cec823",
+  "patches_sha256": "0e73ecb31fb5f0e9800cccca594b6abc085d76727c1df9715af29029cdbaca32",
+  "end_to_end": {
+   "position table as vLLM": [
+    0.018714747697059084,
+    0.010542168674698794
+   ],
+   "alt": [
+    0.02217313923753045,
+    0.01355421686746988
+   ],
+   "eager": [
+    0.030486170896908266,
+    0.017131024096385544
+   ]
+  },
+  "feature_norm": 2.2727608680725098,
+  "seconds": 410.5
+ },
+ "gray": {
+  "input": [
+   900,
+   40,
+   1
+  ],
+  "resized": [
+   1216,
+   64
+  ],
+  "grid_thw": [
+   1,
+   76,
+   4
+  ],
+  "patches": 304,
+  "tokens": 76,
+  "resized_sha256": "9e9d161ec082359781f0e5af283046d2054007f56d8eeab111e1c7b4ede19c90",
+  "patches_sha256": "88c1ba1acfbd74fa5de97d509a3f7c1dbb7923aebfc9df40b2c6d9bd979c607d",
+  "end_to_end": {
+   "position table as vLLM": [
+    0.03228377852099746,
+    0.03245192307692308
+   ],
+   "alt": [
+    0.032164486364190364,
+    0.030048076923076924
+   ],
+   "eager": [
+    0.05155258496456011,
+    0.043870192307692304
+   ]
+  },
+  "feature_norm": 2.0654959678649902,
+  "seconds": 280.9
+ },
+ "alpha": {
+  "input": [
+   300,
+   200,
+   4
+  ],
+  "resized": [
+   320,
+   224
+  ],
+  "grid_thw": [
+   1,
+   20,
+   14
+  ],
+  "patches": 280,
+  "tokens": 70,
+  "resized_sha256": "4cc76dfdd9c1b52aa2aeb3f52bd39563ab45c21639d2e80d6b2400c4cc13ed69",
+  "patches_sha256": "744d882c4120bfc7ac216bd3cf33b793c4b1e3fed80540d1aceb825898f64bef",
+  "end_to_end": {
+   "position table as vLLM": [
+    0.05140095758032084,
+    0.1314935064935065
+   ],
+   "alt": [
+    0.033745615926444976,
+    0.03896103896103896
+   ],
+   "eager": [
+    0.05150086722595718,
+    0.0698051948051948
+   ]
+  },
+  "feature_norm": 2.9832656383514404,
+  "seconds": 282.4
+ },
+ "half_even": {
+  "input": [
+   80,
+   1040,
+   3
+  ],
+  "resized": [
+   64,
+   1024
+  ],
+  "grid_thw": [
+   1,
+   4,
+   64
+  ],
+  "patches": 256,
+  "tokens": 64,
+  "resized_sha256": "13c3181045f75884ebfed7f2d9d0025b96d9947a948910f18f57c70d96d1ef19",
+  "patches_sha256": "02d108a3d6877c3cccef6d3e362522fb62de25b63f6b83938cd81d56bcce6494",
+  "end_to_end": {
+   "position table as vLLM": [
+    0.021107657018500987,
+    0.016375545851528384
+   ],
+   "alt": [
+    0.02047699571365179,
+    0.015283842794759825
+   ],
+   "eager": [
+    0.024705844910412732,
+    0.016921397379912665
+   ]
+  },
+  "feature_norm": 1.9011385440826416,
+  "seconds": 232.4
+ },
+ "large": {
+  "input": [
+   1080,
+   1920,
+   3
+  ],
+  "resized": [
+   1088,
+   1920
+  ],
+  "grid_thw": [
+   1,
+   68,
+   120
+  ],
+  "patches": 8160,
+  "tokens": 2040,
+  "resized_sha256": "ce42618fc601a503795cf6c4023a52a5788210814f1e4057184ac69372e9f4ff",
+  "patches_sha256": "a2ad839fd3eef3474b475c729cedb7460124968629d54b21d6284ca789055fc0",
+  "end_to_end": {
+   "position table as vLLM": [
+    0.04258504033325121,
+    0.44305555555555554
+   ],
+   "alt": [
+    0.042855622682118594,
+    0.43194444444444446
+   ]
+  },
+  "feature_norm": 4.6662397384643555,
+  "seconds": 2460.6
+ },
+ "over": {
+  "input": [
+   4200,
+   4100,
+   3
+  ],
+  "resized": [
+   4128,
+   4032
+  ],
+  "grid_thw": [
+   1,
+   258,
+   252
+  ],
+  "patches": 65016,
+  "tokens": 16254,
+  "resized_sha256": "a07c130aa7793ce40ce63f921ba014852b69747a7ecc8b9a09ff3fa75641dc77",
+  "patches_sha256": "a492ba19fcb481179d47d11b6a9df0b25e3a6eeeaec12032225bcb9b2b343069",
+  "encoder": "not run on the CPU: more than 10000 patches"
+ }
+}

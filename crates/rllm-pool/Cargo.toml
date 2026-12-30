@@ -1,0 +1,9 @@
+[package]
+name = "rllm-pool"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Heterogeneous multi-GPU tiered paged memory pool and virtual tensor page table for rllm"
+
+[dependencies]

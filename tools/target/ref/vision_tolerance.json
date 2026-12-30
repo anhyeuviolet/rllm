@@ -1,0 +1,462 @@
+{
+ "device": "NVIDIA GeForce RTX 5070 Ti",
+ "torch": "2.14.0+cu132",
+ "transformers": "5.27.1",
+ "weights_sha256": "8d3019f96aacb93b36edfb87efe040eeeb1f3f173de093819a4c128c77f86297",
+ "images": [
+  "halves",
+  "dot",
+  "gradient",
+  "text",
+  "wide",
+  "gray",
+  "alpha",
+  "half_even",
+  "large",
+  "over"
+ ],
+ "images_without_encoder": [],
+ "rule": "limit = 2 x the larger of: alt against base on the card, and base on the CPU against base on the card (replay), each on base's own input. Fixed 2026-12-22 before any Rust of the encoder; never widened.",
+ "blocks": {
+  "patch_embed": {
+   "measured": {
+    "alt": {
+     "cases": 10,
+     "rel_l2": 0.0026201946687816452,
+     "peak": 0.007352941176470588,
+     "least": 0.0013717938841886629,
+     "worst_at": [
+      "large"
+     ]
+    },
+    "cpu_base_against_card_base": {
+     "cases": 9,
+     "rel_l2": 0.00262049051830271,
+     "peak": 0.007352941176470588,
+     "least": 0.001371132693598934,
+     "worst_at": [
+      "large"
+     ]
+    }
+   },
+   "limit": {
+    "rel_l2": 0.00524098103660542,
+    "max_abs_over_max_ref": 0.014705882352941176
+   }
+  },
+  "pos_embed": {
+   "measured": {
+    "alt": {
+     "cases": 10,
+     "rel_l2": 6.926604354395574e-05,
+     "peak": 0.001838235294117647,
+     "least": 1.3405104899357026e-05,
+     "worst_at": [
+      "halves"
+     ]
+    },
+    "cpu_base_against_card_base": {
+     "cases": 9,
+     "rel_l2": 0.0,
+     "peak": 0.0,
+     "least": 0.0,
+     "worst_at": [
+      "wide"
+     ]
+    }
+   },
+   "limit": {
+    "rel_l2": 0.00013853208708791148,
+    "max_abs_over_max_ref": 0.003676470588235294
+   }
+  },
+  "attn": {
+   "measured": {
+    "alt": {
+     "cases": 270,
+     "rel_l2": 0.004339604514173553,
+     "peak": 0.012626262626262626,
+     "least": 0.0005238150093921949,
+     "worst_at": [
+      "gradient",
+      25
+     ]
+    },
+    "eager": {
+     "cases": 216,
+     "rel_l2": 0.0075871360706574855,
+     "peak": 0.020192307692307693,
+     "least": 0.0010845821453343376,
+     "worst_at": [
+      "alpha",
+      25
+     ]
+    },
+    "cpu_base_against_card_base": {
+     "cases": 195,
+     "rel_l2": 0.004458310666455976,
+     "peak": 0.00857843137254902,
+     "least": 0.0005748602691462213,
+     "worst_at": [
+      "dot",
+      25
+     ]
+    }
+   },
+   "limit": {
+    "rel_l2": 0.008916621332911953,
+    "max_abs_over_max_ref": 0.025252525252525252
+   }
+  },
+  "block": {
+   "measured": {
+    "alt": {
+     "cases": 270,
+     "rel_l2": 0.006168849347231311,
+     "peak": 0.016597510373443983,
+     "least": 0.0009099626996590564,
+     "worst_at": [
+      "alpha",
+      9
+     ]
+    },
+    "eager": {
+     "cases": 216,
+     "rel_l2": 0.005017351419481765,
+     "peak": 0.014563106796116505,
+     "least": 0.0010463554517213954,
+     "worst_at": [
+      "wide",
+      1
+     ]
+    },
+    "cpu_base_against_card_base": {
+     "cases": 195,
+     "rel_l2": 0.00632373837578985,
+     "peak": 0.016597510373443983,
+     "least": 0.0009931150722519387,
+     "worst_at": [
+      "gray",
+      9
+     ]
+    }
+   },
+   "limit": {
+    "rel_l2": 0.0126474767515797,
+    "max_abs_over_max_ref": 0.03319502074688797
+   }
+  },
+  "mlp": {
+   "measured": {
+    "alt": {
+     "cases": 270,
+     "rel_l2": 0.006504829878544995,
+     "peak": 0.017341040462427744,
+     "least": 6.0945047211278466e-05,
+     "worst_at": [
+      "alpha",
+      9
+     ]
+    },
+    "cpu_base_against_card_base": {
+     "cases": 195,
+     "rel_l2": 0.006657833993843472,
+     "peak": 0.01694915254237288,
+     "least": 0.0002765616293762098,
+     "worst_at": [
+      "gray",
+      9
+     ]
+    }
+   },
+   "limit": {
+    "rel_l2": 0.013315667987686944,
+    "max_abs_over_max_ref": 0.03468208092485549
+   }
+  },
+  "norm": {
+   "measured": {
+    "alt": {
+     "cases": 540,
+     "rel_l2": 5.9440744606278335e-05,
+     "peak": 0.005208333333333333,
+     "least": 4.665795002075181e-11,
+     "worst_at": [
+      "dot",
+      12
+     ]
+    },
+    "cpu_base_against_card_base": {
+     "cases": 195,
+     "rel_l2": 9.193815517779099e-05,
+     "peak": 0.003676470588235294,
+     "least": 2.508372597652528e-08,
+     "worst_at": [
+      "gray",
+      19
+     ]
+    }
+   },
+   "limit": {
+    "rel_l2": 0.00018387631035558197,
+    "max_abs_over_max_ref": 0.010416666666666666
+   }
+  },
+  "merger": {
+   "measured": {
+    "alt": {
+     "cases": 10,
+     "rel_l2": 0.00469518727834962,
+     "peak": 0.009523809523809525,
+     "least": 0.0030298097076403552,
+     "worst_at": [
+      "gray"
+     ]
+    },
+    "cpu_base_against_card_base": {
+     "cases": 9,
+     "rel_l2": 0.004731733712262615,
+     "peak": 0.00684931506849315,
+     "least": 0.0030407344228198597,
+     "worst_at": [
+      "gray"
+     ]
+    }
+   },
+   "limit": {
+    "rel_l2": 0.00946346742452523,
+    "max_abs_over_max_ref": 0.01904761904761905
+   }
+  }
+ },
+ "wrong_on_purpose": {
+  "half pixel centres in the position table": {
+   "part": "pos_embed",
+   "cases": 10,
+   "rel_l2": 1.110816542597189,
+   "peak": 1.0708598726114649,
+   "least": 0.20992237838252903,
+   "worst_at": [
+    "half_even"
+   ],
+   "times_the_limit_at_least": 1515.333976375551
+  },
+  "as vLLM: weights of the position table in BF16": {
+   "part": "pos_embed",
+   "cases": 10,
+   "rel_l2": 0.0030602513200863,
+   "peak": 0.0072992700729927005,
+   "least": 0.0028256613844728144,
+   "worst_at": [
+    "over"
+   ],
+   "times_the_limit_at_least": 20.3971617252808
+  },
+  "gelu without tanh in a block": {
+   "part": "mlp",
+   "cases": 198,
+   "rel_l2": 0.007758613540685211,
+   "peak": 0.0335195530726257,
+   "least": 3.289475731176826e-05,
+   "worst_at": [
+    "halves",
+    3
+   ],
+   "times_the_limit_at_least": 0.0025284871338653813
+  },
+  "height and width swapped in the rotation": {
+   "part": "attn",
+   "cases": 198,
+   "rel_l2": 0.7570970143187071,
+   "peak": 1.125,
+   "least": 0.012534104305728891,
+   "worst_at": [
+    "wide",
+    22
+   ],
+   "times_the_limit_at_least": 1.4441528329126925
+  },
+  "no rotation": {
+   "part": "attn",
+   "cases": 198,
+   "rel_l2": 0.7923777526192537,
+   "peak": 0.997093023255814,
+   "least": 0.021984335156814257,
+   "worst_at": [
+    "gradient",
+    22
+   ],
+   "times_the_limit_at_least": 2.532988327048164
+  },
+  "cos and sin rounded to BF16": {
+   "part": "attn",
+   "cases": 198,
+   "rel_l2": 0.004252168663060694,
+   "peak": 0.010460251046025104,
+   "least": 0.0007766436681516136,
+   "worst_at": [
+    "dot",
+    22
+   ],
+   "times_the_limit_at_least": 0.08948323120402135
+  },
+  "eps 1e-5 in a norm": {
+   "part": "norm",
+   "cases": 198,
+   "rel_l2": 0.0006874440634039574,
+   "peak": 0.006944444444444444,
+   "least": 2.2873690387324748e-05,
+   "worst_at": [
+    "halves",
+    2
+   ],
+   "times_the_limit_at_least": 0.192407502116896
+  },
+  "gelu with tanh in the merger": {
+   "part": "merger",
+   "cases": 10,
+   "rel_l2": 0.009481639726669907,
+   "peak": 0.010678391959798994,
+   "least": 0.004523436964176831,
+   "worst_at": [
+    "gray"
+   ],
+   "times_the_limit_at_least": 0.48170996128687327
+  }
+ },
+ "end_to_end": {
+  "halves": {
+   "position table as vLLM": [
+    0.05342418726341737,
+    0.07482726130653267
+   ],
+   "alt": [
+    0.06831603853263517,
+    0.0785175879396985
+   ],
+   "eager": [
+    0.07090730053319275,
+    0.14698492462311558
+   ]
+  },
+  "dot": {
+   "position table as vLLM": [
+    0.03249823460628673,
+    0.03424657534246575
+   ],
+   "alt": [
+    0.06412185094877022,
+    0.07191780821917808
+   ],
+   "eager": [
+    0.032811070648697,
+    0.030821917808219176
+   ]
+  },
+  "gradient": {
+   "position table as vLLM": [
+    0.061129040019359315,
+    0.08783783783783784
+   ],
+   "alt": [
+    0.08122314504463195,
+    0.1258445945945946
+   ],
+   "eager": [
+    0.05283299040989812,
+    0.06925675675675676
+   ]
+  },
+  "text": {
+   "position table as vLLM": [
+    0.02289791974255958,
+    0.11280487804878049
+   ],
+   "alt": [
+    0.04223475411283157,
+    0.18292682926829268
+   ],
+   "eager": [
+    0.03234888051536193,
+    0.13211382113821138
+   ]
+  },
+  "wide": {
+   "position table as vLLM": [
+    0.023395553058219318,
+    0.014481707317073171
+   ],
+   "alt": [
+    0.02906218863892723,
+    0.021341463414634148
+   ],
+   "eager": [
+    0.025241769784999354,
+    0.019817073170731708
+   ]
+  },
+  "gray": {
+   "position table as vLLM": [
+    0.046916509513123913,
+    0.036904761904761905
+   ],
+   "alt": [
+    0.060616570097383596,
+    0.058333333333333334
+   ],
+   "eager": [
+    0.049148292167890274,
+    0.04404761904761905
+   ]
+  },
+  "alpha": {
+   "position table as vLLM": [
+    0.07189695317851236,
+    0.1125
+   ],
+   "alt": [
+    0.14778055239856672,
+    0.3008064516129032
+   ],
+   "eager": [
+    0.07945101264313209,
+    0.10806451612903226
+   ]
+  },
+  "half_even": {
+   "position table as vLLM": [
+    0.026889737126208974,
+    0.018722466960352423
+   ],
+   "alt": [
+    0.027733628982764432,
+    0.02643171806167401
+   ],
+   "eager": [
+    0.025731105806214623,
+    0.013215859030837005
+   ]
+  },
+  "large": {
+   "position table as vLLM": [
+    0.05071075385721384,
+    0.28546006944444446
+   ],
+   "alt": [
+    0.04757546312830342,
+    0.28823784722222223
+   ]
+  },
+  "over": {
+   "position table as vLLM": [
+    0.057523001147698975,
+    0.08178191489361702
+   ],
+   "alt": [
+    0.10763022476274714,
+    0.16179078014184398
+   ]
+  }
+ },
+ "fixed": "2026-12-22"
+}

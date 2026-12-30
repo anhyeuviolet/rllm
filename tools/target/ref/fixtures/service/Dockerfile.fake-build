@@ -1,0 +1,19 @@
+# Stands in for rllm-build:cuda13.0 in test_service_docker.py: a `cargo` that compiles fake_server.c, and
+# a toolkit directory with three small libraries under the names of the real ones, links as there.
+ARG CC_IMAGE
+FROM ${CC_IMAGE}
+COPY fake_server.c /fake/
+RUN set -eu; lib=/usr/local/cuda/lib64; mkdir -p "$lib"; cd "$lib"; \
+    echo 'int fake_builtins(void) { return 1; }' > /fake/b.c; \
+    gcc -shared -fPIC -Wl,-soname,libnvrtc-builtins.so.13.0 /fake/b.c -o libnvrtc-builtins.so.13.0.88; \
+    printf '%s\n' '#include <dlfcn.h>' \
+        '__attribute__((constructor)) static void load(void) { void *h = dlopen("libnvrtc-builtins.so.13.0", RTLD_NOW); if (h) dlclose(h); }' > /fake/n.c; \
+    gcc -shared -fPIC -Wl,-soname,libnvrtc.so.13 /fake/n.c -o libnvrtc.so.13.0.88; \
+    gcc -shared -fPIC -Wl,-soname,libcublasLt.so.13 /fake/b.c -o libcublasLt.so.13.0.2; \
+    ln -s libnvrtc.so.13.0.88 libnvrtc.so.13; ln -s libnvrtc.so.13 libnvrtc.so; \
+    ln -s libnvrtc-builtins.so.13.0.88 libnvrtc-builtins.so.13.0; \
+    ln -s libcublasLt.so.13.0.2 libcublasLt.so.13; ln -s libcublasLt.so.13 libcublasLt.so; \
+    printf '%s\n' '#!/bin/sh' 'set -e' '[ -d /opt/cargo/registry/cache ] && [ -f Cargo.lock ]' \
+        '[ "$*" = "build --release --locked --offline -p rllm-server" ]' 'mkdir -p "$CARGO_TARGET_DIR/release"' \
+        'gcc -O1 -Wall -Werror -DCOMMIT="\"$RLLM_COMMIT\"" /fake/fake_server.c -o "$CARGO_TARGET_DIR/release/rllm-server"' > /usr/local/bin/cargo; \
+    chmod 755 /usr/local/bin/cargo

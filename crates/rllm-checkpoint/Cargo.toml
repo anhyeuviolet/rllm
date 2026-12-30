@@ -1,0 +1,25 @@
+[package]
+name = "rllm-checkpoint"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Safetensors checkpoint manifest and placement for Qwen4-35B-A3B, without CUDA"
+
+[[bin]]
+name = "checkpoint-manifest"
+path = "src/main.rs"
+
+[features]
+live = ["dep:rllm-cuda", "dep:cudarc"]
+
+[dependencies]
+rllm-cuda = { workspace = true, optional = true }
+cudarc = { workspace = true, optional = true }
+rllm-pool.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+sha2 = "0.10"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

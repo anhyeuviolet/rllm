@@ -1,0 +1,8 @@
+{
+ "error": {
+  "message": "Unsupported field: fake_field (capture server test)",
+  "type": "BadRequestError",
+  "param": "fake_field",
+  "code": 400
+ }
+}

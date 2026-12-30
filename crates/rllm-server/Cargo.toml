@@ -1,0 +1,36 @@
+[package]
+name = "rllm-server"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "HTTP server for rllm, with the interfaces of the vLLM service it replaces"
+
+[dependencies]
+axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
+# The data of images in requests.
+base64 = "0.22"
+# The context of the card that `--gpu` names.
+cudarc.workspace = true
+futures-util = { version = "0.3.34", default-features = false }
+rllm-cuda.workspace = true
+# Image files to patches, on the CPU.
+rllm-image = { path = "../rllm-image" }
+rllm-pool.workspace = true
+rllm-runtime.workspace = true
+rllm-text.workspace = true
+serde = { version = "1", features = ["derive"] }
+# The parser of tool calls needs the order of the fields and floats that read back the same.
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+tokio = { version = "1.54.2", default-features = false, features = ["net", "rt-multi-thread", "signal", "sync", "time"] }
+
+[features]
+# The faults that tests cause inside the server on a real card: the header `x-rllm-poke` and the flag
+# `--front-test-fail`. A build without it has neither.
+testing = ["rllm-runtime/testing"]
+
+[dev-dependencies]
+# Large PNG files for the tests of decoding, with the deflate of rllm-image.
+miniz_oxide = { version = "=0.9.1", default-features = false, features = ["with-alloc"] }
+base64 = "0.22"
+rllm-runtime = { workspace = true, features = ["testing"] }

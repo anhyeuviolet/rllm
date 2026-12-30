@@ -1,0 +1,43 @@
+[package]
+name = "rllm-runtime"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Placement A weight loader, PLE mmap/GPU staging, and BF16/FP8 GEMM smoke runtime for rllm"
+
+[[bin]]
+name = "rllm-loader"
+path = "src/bin/rllm-loader.rs"
+
+[[bin]]
+name = "rllm-smoke-gemm"
+path = "src/bin/rllm-smoke-gemm.rs"
+
+[[bin]]
+name = "rllm"
+path = "src/bin/rllm.rs"
+
+[features]
+# The engine without a model, for tests of other crates.
+fake = []
+# `model::testing`, a made-up model that needs a GPU, for tests of other crates. And what the replays
+# need to hold another KV format than BF16 to its bits.
+testing = []
+# Times and hashes the blocks of `run_layers`, without the second stream and without graphs.
+profile = []
+# Times both streams of the path that the service takes. Not together with `profile`.
+profile-live = []
+
+[dependencies]
+rllm-pool.workspace = true
+rllm-cuda.workspace = true
+rllm-checkpoint.workspace = true
+rllm-text.workspace = true
+cudarc.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

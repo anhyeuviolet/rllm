@@ -1,0 +1,6 @@
+/target
+# Local tool settings, which may hold credentials. Never commit.
+.mcp.json
+# Recordings and reference data of one machine: too large for Git.
+/ref-backup/
+__pycache__/

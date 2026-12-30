@@ -1,0 +1,132 @@
+{
+ "halves": {
+  "input": [
+   64,
+   64,
+   3
+  ],
+  "resized": [
+   256,
+   256
+  ],
+  "tokens": 64,
+  "sha256": "48800118460aab252e972e95577b3627c13537c4f198dfeb38192d397dad3b46"
+ },
+ "dot": {
+  "input": [
+   1,
+   1,
+   3
+  ],
+  "resized": [
+   256,
+   256
+  ],
+  "tokens": 64,
+  "sha256": "90466574be5abac89fcf194c71ac98e3c3ed44449b7c3b2634edb1a12ec4d23e"
+ },
+ "gradient": {
+  "input": [
+   256,
+   256,
+   3
+  ],
+  "resized": [
+   256,
+   256
+  ],
+  "tokens": 64,
+  "sha256": "629a6ac69e156e0e6ed90f90d5a2bcaa2f3853bf200459bdeccd1763a94a7cc1"
+ },
+ "text": {
+  "input": [
+   500,
+   700,
+   3
+  ],
+  "resized": [
+   512,
+   704
+  ],
+  "tokens": 352,
+  "sha256": "21700383b0126b23c88293c87031f73a4f8c5624dd66802672ef1f079ac47bac"
+ },
+ "wide": {
+  "input": [
+   16,
+   3200,
+   3
+  ],
+  "resized": [
+   32,
+   3648
+  ],
+  "tokens": 114,
+  "sha256": "1e6255217626fec7c4986586ff263ac06404c8d67418987457f7bf47a10a36e0"
+ },
+ "gray": {
+  "input": [
+   900,
+   40,
+   1
+  ],
+  "resized": [
+   1216,
+   64
+  ],
+  "tokens": 76,
+  "sha256": "679fdd25449c1cd07ad89ab2bbb00485d32d06714be8e8a0389bbfcdd6dd171c"
+ },
+ "alpha": {
+  "input": [
+   300,
+   200,
+   4
+  ],
+  "resized": [
+   320,
+   224
+  ],
+  "tokens": 70,
+  "sha256": "9bcea97e6faf7add838728b459ed34d6798863ef7a48d4aee25a892f2cea41bc"
+ },
+ "half_even": {
+  "input": [
+   80,
+   1040,
+   3
+  ],
+  "resized": [
+   64,
+   1024
+  ],
+  "tokens": 64,
+  "sha256": "1fc1e30b505029fcfe288204835c7c0502c1ca6d67f742ed5c15b8441b30f5c3"
+ },
+ "large": {
+  "input": [
+   1080,
+   1920,
+   3
+  ],
+  "resized": [
+   1088,
+   1920
+  ],
+  "tokens": 2040,
+  "sha256": "d1dd0e64d6ffce3e52fb0d226e411a2c279c1eed729d31e7639f0378a7fde5d3"
+ },
+ "over": {
+  "input": [
+   4200,
+   4100,
+   3
+  ],
+  "resized": [
+   4128,
+   4032
+  ],
+  "tokens": 16254,
+  "sha256": "4c9afd9dbfa5fed53ec48bd83efd636e8253a1671940ed93164b4b2f082369dc"
+ }
+}

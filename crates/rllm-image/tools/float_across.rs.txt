@@ -1,0 +1,25 @@
+fn across(src: &[u8], height: usize, width: usize, out_w: usize) -> Vec<u8> {
+    // MUTANT: the same weights, unrounded, summed in f64 and rounded once.
+    let scale = width as f64 / out_w as f64;
+    let support = if scale >= 1.0 { 2.0 * scale } else { 2.0 };
+    let invscale = if scale >= 1.0 { 1.0 / scale } else { 1.0 };
+    let mut out = vec![0u8; height * out_w * 3];
+    for x in 0..out_w {
+        let center = scale * (x as f64 + 0.5);
+        let xmin = ((center - support + 0.5) as i64).max(0);
+        let xsize = (((center + support + 0.5) as i64).min(width as i64) - xmin).max(0) as usize;
+        let mut w: Vec<f64> = (0..xsize).map(|j| cubic(((j as i64 + xmin) as f64 - center + 0.5) * invscale)).collect();
+        let total: f64 = w.iter().sum();
+        if total != 0.0 {
+            w.iter_mut().for_each(|v| *v /= total);
+        }
+        for y in 0..height {
+            for c in 0..3 {
+                let s: f64 = w.iter().enumerate().map(|(k, wk)| wk * src[(y * width + xmin as usize + k) * 3 + c] as f64).sum();
+                out[(y * out_w + x) * 3 + c] = s.round().clamp(0.0, 255.0) as u8;
+            }
+        }
+    }
+    out
+}
+

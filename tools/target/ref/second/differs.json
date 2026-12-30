@@ -1,0 +1,79 @@
+[
+ {
+  "prompt": "vietnamese",
+  "step": 6,
+  "vllm": 170940,
+  "id": 2343,
+  "gap": 0.125,
+  "alt": 0.625,
+  "emulated": 0.375,
+  "alt_id": 2343,
+  "emulated_id": 2343
+ },
+ {
+  "prompt": "english",
+  "step": 8,
+  "vllm": 53347,
+  "id": 6924,
+  "gap": 0.75,
+  "alt": 0.25,
+  "emulated": 0.375,
+  "alt_id": 6924,
+  "emulated_id": 6924
+ },
+ {
+  "prompt": "one_token",
+  "step": 14,
+  "vllm": 3710,
+  "id": 40,
+  "gap": 0.0,
+  "alt": 0.125,
+  "emulated": 0.25,
+  "alt_id": 40,
+  "emulated_id": 3710
+ },
+ {
+  "prompt": "chat",
+  "step": 20,
+  "vllm": 21134,
+  "id": 271,
+  "gap": 0.5,
+  "alt": 1.0,
+  "emulated": 0.25,
+  "alt_id": 21134,
+  "emulated_id": 271
+ },
+ {
+  "prompt": "counting",
+  "step": 22,
+  "vllm": 16570,
+  "id": 25292,
+  "gap": 0.125,
+  "alt": 0.0,
+  "emulated": 0.625,
+  "alt_id": 25292,
+  "emulated_id": 16570
+ },
+ {
+  "prompt": "eos_inside",
+  "step": 35,
+  "vllm": 15893,
+  "id": 8442,
+  "gap": 0.0,
+  "alt": 0.3125,
+  "emulated": 0.375,
+  "alt_id": 15893,
+  "emulated_id": 15893
+ },
+ {
+  "prompt": "vietnamese_list",
+  "step": 61,
+  "vllm": 63316,
+  "id": 169888,
+  "gap": 0.4375,
+  "alt": 2.3125,
+  "emulated": 1.1875,
+  "alt_id": 169888,
+  "emulated_id": 169888
+ }
+]

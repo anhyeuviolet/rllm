@@ -1,0 +1,7 @@
+# Scripts run on the Linux target straight from a working tree packed on Windows.
+*.sh text eol=lf
+Dockerfile text eol=lf
+Dockerfile.* text eol=lf
+*.yaml text eol=lf
+*.sha256 text eol=lf
+tools/target/ref/second/* -text

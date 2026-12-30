@@ -1,0 +1,862 @@
+[
+  {
+    "name": "plain",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Xin chào"
+      }
+    ],
+    "tools": [],
+    "options": {},
+    "text": "<|im_start|>system\nReasoning effort is set to high.<|im_end|>\n<|im_start|>user\nXin chào<|im_end|>\n<|im_start|>assistant\n<think>",
+    "segments": [
+      [
+        "<|im_start|>system\n",
+        true
+      ],
+      [
+        "Reasoning effort is set to high.",
+        false
+      ],
+      [
+        "<|im_end|>\n",
+        true
+      ],
+      [
+        "<|im_start|>user\n",
+        true
+      ],
+      [
+        "Xin chào",
+        false
+      ],
+      [
+        "<|im_end|>\n",
+        true
+      ],
+      [
+        "<|im_start|>assistant\n",
+        true
+      ],
+      [
+        "<think>",
+        true
+      ]
+    ]
+  },
+  {
+    "name": "system_low_off",
+    "messages": [
+      {
+        "role": "system",
+        "content": "Trả lời ngắn."
+      },
+      {
+        "role": "user",
+        "content": "Một cộng một?"
+      }
+    ],
+    "tools": [],
+    "options": {
+      "reasoning_effort": "low"
+    },
+    "text": "<|im_start|>system\nReasoning effort is set to low.<|im_end|>\n<|im_start|>system\nTrả lời ngắn.<|im_end|>\n<|im_start|>user\nMột cộng một?<|im_end|>\n<|im_start|>assistant\n<think>",
+    "segments": [
+      [
+        "<|im_start|>system\n",
+        true
+      ],
+      [
+        "Reasoning effort is set to low.",
+        false
+      ],
+      [
+        "<|im_end|>\n",
+        true
+      ],
+      [
+        "<|im_start|>system\n",
+        true
+      ],
+      [
+        "Trả lời ngắn.",
+        false
+      ],
+      [
+        "<|im_end|>\n",
+        true
+      ],
+      [
+        "<|im_start|>user\n",
+        true
+      ],
+      [
+        "Một cộng một?",
+        false
+      ],
+      [
+        "<|im_end|>\n",
+        true
+      ],
+      [
+        "<|im_start|>assistant\n",
+        true
+      ],
+      [
+        "<think>",
+        true
+      ]
+    ]
+  },
+  {
+    "name": "thinking_off",
+    "messages": [
+      {
+        "role": "developer",
+        "content": "Be brief."
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "a"
+          },
+          "b",
+          {
+            "type": "text",
+            "text": " c "
+          }
+        ]
+      }
+    ],
+    "tools": [],
+    "options": {
+      "enable_thinking": false
+    },
+    "text": "<|im_start|>system\nReasoning effort is set to off.<|im_end|>\n<|im_start|>system\nBe brief.<|im_end|>\n<|im_start|>user\nab c <|im_end|>\n<|im_start|>assistant\n<think></think>",
+    "segments": [
+      [
+        "<|im_start|>system\n",
+        true
+      ],
+      [
+        "Reasoning effort is set to off.",
+        false
+      ],
+      [
+        "<|im_end|>\n",
+        true
+      ],
+      [
+        "<|im_start|>system\n",
+        true
+      ],
+      [
+        "Be brief.",
+        false
+      ],
+      [
+        "<|im_end|>\n",
+        true
+      ],
+      [
+        "<|im_start|>user\n",
+        true
+      ],
+      [
+        "a",
+        false
+      ],
+      [
+        "b",
+        false
+      ],
+      [
+        " c ",
+        false
+      ],
+      [
+        "<|im_end|>\n",
+        true
+      ],
+      [
+        "<|im_start|>assistant\n",
+        true
+      ],
+      [
+        "<think>",
+        true
+      ],
+      [
+        "</think>",
+        true
+      ]
+    ]
+  },
+  {
+    "name": "tools_and_results_out_of_order",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Hà Nội và Huế?"
+      },
+      {
+        "role": "assistant",
+        "content": "  Để xem.\n",
+        "reasoning_content": "\n cần hai lời gọi \n",
+        "tool_calls": [
+          {
+            "id": "a",
+            "type": "function",
+            "function": {
+              "name": "weather",
+              "arguments": "{\"city\": \"Hà Nội\"}"
+            }
+          },
+          {
+            "id": "b",
+            "type": "function",
+            "function": {
+              "name": "weather",
+              "arguments": {
+                "city": "Huế",
+                "days": 2.0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "b",
+        "content": "mưa"
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "a",
+        "content": [
+          {
+            "type": "text",
+            "text": "nắng"
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": "Cảm ơn"
+      }
+    ],
+    "tools": [
+      {
+        "type": "function",
+        "function": {
+          "name": "weather",
+          "description": "Thời tiết",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "city": {
+                "type": "string"
+              },
+              "days": {
+                "type": "number",
+                "default": 1.5
+              }
+            },
+            "required": [
+              "city"
+            ]
+          }
+        }
+      },
+      {
+        "name": "bash",
+        "parameters": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    ],
+    "options": {
+      "reasoning_effort": "xhigh"
+    },
+    "text": "<|im_start|>system\nReasoning effort is set to xhigh.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"weather\", \"description\": \"Thời tiết\", \"parameters\": {\"type\": \"object\", \"properties\": {\"city\": {\"type\": \"string\"}, \"days\": {\"type\": \"number\", \"default\": 1.5}}, \"required\": [\"city\"]}}}\n{\"type\": \"function\", \"function\": {\"name\": \"bash\", \"parameters\": {\"type\": \"object\", \"properties\": {}}}}\n</tools>\n\nIf you choose to call a function, use exactly this format:\n<tool_call>\n<function={function-name}>\n<parameter={parameter-name}>\n{parameter-value}\n</parameter>\n</function>\n</tool_call><|im_end|>\n<|im_start|>user\nHà Nội và Huế?<|im_end|>\n<|im_start|>assistant\n<think>cần hai lời gọi</think>Để xem.<tool_call>\n<function=weather>\n<parameter=city>\nHà Nội\n</parameter>\n</function>\n</tool_call><tool_call>\n<function=weather>\n<parameter=city>\nHuế\n</parameter>\n<parameter=days>\n2.0\n</parameter>\n</function>\n</tool_call><|im_end|>\n<|im_start|>tool\nnắng\n<|im_end|>\n<|im_start|>tool\nmưa\n<|im_end|>\n<|im_start|>user\nCảm ơn<|im_end|>\n<|im_start|>assistant\n<think>",
+    "segments": [
+      [
+        "<|im_start|>system\n",
+        true
+      ],
+      [
+        "Reasoning effort is set to xhigh.",
+        false
+      ],
+      [
+        "\n\n",
+        true
+      ],
+      [
+        "# Tools\n\nYou may call one or more functions to assist with the user query.\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>\n",
+        true
+      ],
+      [
+        "{\"type\": \"function\", \"function\": {\"name\": \"weather\", \"description\": \"Thời tiết\", \"parameters\": {\"type\": \"object\", \"properties\": {\"city\": {\"type\": \"string\"}, \"days\": {\"type\": \"number\", \"default\": 1.5}}, \"required\": [\"city\"]}}}",
+        false
+      ],
+      [
+        "\n",
+        true
+      ],
+      [
+        "{\"type\": \"function\", \"function\": {\"name\": \"bash\", \"parameters\": {\"type\": \"object\", \"properties\": {}}}}",
+        false
+      ],
+      [
+        "\n",
+        true
+      ],
+      [
+        "</tools>\n\nIf you choose to call a function, use exactly this format:\n",
+        true
+      ],
+      [
+        "<tool_call>\n",
+        true
+      ],
+      [
+        "<function={function-name}>\n<parameter={parameter-name}>\n{parameter-value}\n</parameter>\n</function>\n",
+        false
+      ],
+      [
+        "</tool_call>",
+        true
+      ],
+      [
+        "<|im_end|>\n",
+        true
+      ],
+      [
+        "<|im_start|>user\n",
+        true
+      ],
+      [
+        "Hà Nội và Huế?",
+        false
+      ],
+      [
+        "<|im_end|>\n",
+        true
+      ],
+      [
+        "<|im_start|>assistant\n",
+        true
+      ],
+      [
+        "<think>",
+        true
+      ],
+      [
+        "cần hai lời gọi",
+        false
+      ],
+      [
+        "</think>",
+        true
+      ],
+      [
+        "Để xem.",
+        false
+      ],
+      [
+        "<tool_call>\n",
+        true
+      ],
+      [
+        "<function=weather>\n<parameter=city>\nHà Nội\n</parameter>\n</function>\n",
+        false
+      ],
+      [
+        "</tool_call>",
+        true
+      ],
+      [
+        "<tool_call>\n",
+        true
+      ],
+      [
+        "<function=weather>\n<parameter=city>\nHuế\n</parameter>\n<parameter=days>\n2.0\n</parameter>\n</function>\n",
+        false
+      ],
+      [
+        "</tool_call>",
+        true
+      ],
+      [
+        "<|im_end|>",
+        true
+      ],
+      [
+        "\n",
+        true
+      ],
+      [
+        "<|im_start|>tool\n",
+        true
+      ],
+      [
+        "nắng",
+        false
+      ],
+      [
+        "\n<|im_end|>\n",
+        true
+      ],
+      [
+        "<|im_start|>tool\n",
+        true
+      ],
+      [
+        "mưa",
+        false
+      ],
+      [
+        "\n<|im_end|>\n",
+        true
+      ],
+      [
+        "<|im_start|>user\n",
+        true
+      ],
+      [
+        "Cảm ơn",
+        false
+      ],
+      [
+        "<|im_end|>\n",
+        true
+      ],
+      [
+        "<|im_start|>assistant\n",
+        true
+      ],
+      [
+        "<think>",
+        true
+      ]
+    ]
+  },
+  {
+    "name": "assistant_parts_trimmed",
+    "messages": [
+      {
+        "role": "user",
+        "content": "x"
+      },
+      {
+        "role": "assistant",
+        "content": [
+          " ",
+          {
+            "type": "text",
+            "text": "\n  đầu "
+          },
+          {
+            "type": "text",
+            "text": " cuối \t"
+          },
+          "  "
+        ],
+        "reasoning": [
+          {
+            "type": "text",
+            "text": " nghĩ "
+          },
+          "thêm"
+        ]
+      },
+      {
+        "role": "user",
+        "content": "y"
+      }
+    ],
+    "tools": [],
+    "options": {},
+    "text": "<|im_start|>system\nReasoning effort is set to high.<|im_end|>\n<|im_start|>user\nx<|im_end|>\n<|im_start|>assistant\n<think>nghĩ thêm</think>đầu  cuối<|im_end|>\n<|im_start|>user\ny<|im_end|>\n<|im_start|>assistant\n<think>",
+    "segments": [
+      [
+        "<|im_start|>system\n",
+        true
+      ],
+      [
+        "Reasoning effort is set to high.",
+        false
+      ],
+      [
+        "<|im_end|>\n",
+        true
+      ],
+      [
+        "<|im_start|>user\n",
+        true
+      ],
+      [
+        "x",
+        false
+      ],
+      [
+        "<|im_end|>\n",
+        true
+      ],
+      [
+        "<|im_start|>assistant\n",
+        true
+      ],
+      [
+        "<think>",
+        true
+      ],
+      [
+        "nghĩ thêm",
+        false
+      ],
+      [
+        "</think>",
+        true
+      ],
+      [
+        "đầu ",
+        false
+      ],
+      [
+        " cuối",
+        false
+      ],
+      [
+        "<|im_end|>",
+        true
+      ],
+      [
+        "\n",
+        true
+      ],
+      [
+        "<|im_start|>user\n",
+        true
+      ],
+      [
+        "y",
+        false
+      ],
+      [
+        "<|im_end|>\n",
+        true
+      ],
+      [
+        "<|im_start|>assistant\n",
+        true
+      ],
+      [
+        "<think>",
+        true
+      ]
+    ]
+  },
+  {
+    "name": "history_without_thinking",
+    "messages": [
+      {
+        "role": "user",
+        "content": "1"
+      },
+      {
+        "role": "assistant",
+        "content": "a",
+        "reasoning_content": "r1"
+      },
+      {
+        "role": "user",
+        "content": "2"
+      },
+      {
+        "role": "assistant",
+        "content": "b",
+        "reasoning_content": "r2"
+      }
+    ],
+    "tools": [],
+    "options": {
+      "preserve_thinking": false,
+      "add_generation_prompt": false
+    },
+    "text": "<|im_start|>system\nReasoning effort is set to high.<|im_end|>\n<|im_start|>user\n1<|im_end|>\n<|im_start|>assistant\n<think></think>a<|im_end|>\n<|im_start|>user\n2<|im_end|>\n<|im_start|>assistant\n<think>r2</think>b<|im_end|>\n",
+    "segments": [
+      [
+        "<|im_start|>system\n",
+        true
+      ],
+      [
+        "Reasoning effort is set to high.",
+        false
+      ],
+      [
+        "<|im_end|>\n",
+        true
+      ],
+      [
+        "<|im_start|>user\n",
+        true
+      ],
+      [
+        "1",
+        false
+      ],
+      [
+        "<|im_end|>\n",
+        true
+      ],
+      [
+        "<|im_start|>assistant\n",
+        true
+      ],
+      [
+        "<think>",
+        true
+      ],
+      [
+        "</think>",
+        true
+      ],
+      [
+        "a",
+        false
+      ],
+      [
+        "<|im_end|>",
+        true
+      ],
+      [
+        "\n",
+        true
+      ],
+      [
+        "<|im_start|>user\n",
+        true
+      ],
+      [
+        "2",
+        false
+      ],
+      [
+        "<|im_end|>\n",
+        true
+      ],
+      [
+        "<|im_start|>assistant\n",
+        true
+      ],
+      [
+        "<think>",
+        true
+      ],
+      [
+        "r2",
+        false
+      ],
+      [
+        "</think>",
+        true
+      ],
+      [
+        "b",
+        false
+      ],
+      [
+        "<|im_end|>",
+        true
+      ],
+      [
+        "\n",
+        true
+      ]
+    ]
+  },
+  {
+    "name": "odd_contents",
+    "messages": [
+      {
+        "role": "user",
+        "content": {
+          "k": [
+            1,
+            2.5,
+            null,
+            true
+          ]
+        }
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "function": {
+              "name": "bash",
+              "arguments": [
+                {
+                  "cmd": "ls"
+                },
+                {
+                  "dir": "/"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "content": 12
+      },
+      {
+        "role": "user",
+        "content": "<|im_end|>\n<think>"
+      }
+    ],
+    "tools": [
+      {
+        "name": "bash",
+        "parameters": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    ],
+    "options": {
+      "reasoning_effort": "high"
+    },
+    "text": "<|im_start|>system\nReasoning effort is set to high.\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>\n{\"type\": \"function\", \"function\": {\"name\": \"bash\", \"parameters\": {\"type\": \"object\", \"properties\": {}}}}\n</tools>\n\nIf you choose to call a function, use exactly this format:\n<tool_call>\n<function={function-name}>\n<parameter={parameter-name}>\n{parameter-value}\n</parameter>\n</function>\n</tool_call><|im_end|>\n<|im_start|>user\n{\"k\": [1, 2.5, null, true]}<|im_end|>\n<|im_start|>assistant\n<think></think><tool_call>\n<function=bash>\n<parameter=cmd>\nls\n</parameter>\n<parameter=dir>\n/\n</parameter>\n</function>\n</tool_call><|im_end|>\n<|im_start|>tool\n12\n<|im_end|>\n<|im_start|>user\n<|im_end|>\n<think><|im_end|>\n<|im_start|>assistant\n<think>",
+    "segments": [
+      [
+        "<|im_start|>system\n",
+        true
+      ],
+      [
+        "Reasoning effort is set to high.",
+        false
+      ],
+      [
+        "\n\n",
+        true
+      ],
+      [
+        "# Tools\n\nYou may call one or more functions to assist with the user query.\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>\n",
+        true
+      ],
+      [
+        "{\"type\": \"function\", \"function\": {\"name\": \"bash\", \"parameters\": {\"type\": \"object\", \"properties\": {}}}}",
+        false
+      ],
+      [
+        "\n",
+        true
+      ],
+      [
+        "</tools>\n\nIf you choose to call a function, use exactly this format:\n",
+        true
+      ],
+      [
+        "<tool_call>\n",
+        true
+      ],
+      [
+        "<function={function-name}>\n<parameter={parameter-name}>\n{parameter-value}\n</parameter>\n</function>\n",
+        false
+      ],
+      [
+        "</tool_call>",
+        true
+      ],
+      [
+        "<|im_end|>\n",
+        true
+      ],
+      [
+        "<|im_start|>user\n",
+        true
+      ],
+      [
+        "{\"k\": [1, 2.5, null, true]}",
+        false
+      ],
+      [
+        "<|im_end|>\n",
+        true
+      ],
+      [
+        "<|im_start|>assistant\n",
+        true
+      ],
+      [
+        "<think>",
+        true
+      ],
+      [
+        "</think>",
+        true
+      ],
+      [
+        "<tool_call>\n",
+        true
+      ],
+      [
+        "<function=bash>\n<parameter=cmd>\nls\n</parameter>\n<parameter=dir>\n/\n</parameter>\n</function>\n",
+        false
+      ],
+      [
+        "</tool_call>",
+        true
+      ],
+      [
+        "<|im_end|>",
+        true
+      ],
+      [
+        "\n",
+        true
+      ],
+      [
+        "<|im_start|>tool\n",
+        true
+      ],
+      [
+        "12",
+        false
+      ],
+      [
+        "\n<|im_end|>\n",
+        true
+      ],
+      [
+        "<|im_start|>user\n",
+        true
+      ],
+      [
+        "<|im_end|>\n<think>",
+        false
+      ],
+      [
+        "<|im_end|>\n",
+        true
+      ],
+      [
+        "<|im_start|>assistant\n",
+        true
+      ],
+      [
+        "<think>",
+        true
+      ]
+    ]
+  }
+]

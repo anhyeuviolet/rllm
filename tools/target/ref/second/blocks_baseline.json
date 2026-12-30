@@ -1,0 +1,122 @@
+{
+  "blocks-255/linear_attn.conv_state": {
+    "cases": 60,
+    "max_abs_over_max_ref": 0.0,
+    "rel_l2": 0.0
+  },
+  "blocks-255/linear_attn.out": {
+    "cases": 60,
+    "max_abs_over_max_ref": 0.004807692307692308,
+    "rel_l2": 0.0027685765265345157
+  },
+  "blocks-255/linear_attn.state": {
+    "cases": 60,
+    "max_abs_over_max_ref": 4.7389287171444444e-05,
+    "rel_l2": 3.3431251301034e-05
+  },
+  "blocks-255/qsa_queries": {
+    "cases": 39990,
+    "max_abs_over_max_ref": 0.0,
+    "rel_l2": 0.0
+  },
+  "blocks-255/self_attn.keys": {
+    "cases": 20,
+    "max_abs_over_max_ref": 0.0,
+    "rel_l2": 0.0
+  },
+  "blocks-255/self_attn.out": {
+    "cases": 20,
+    "max_abs_over_max_ref": 0.007861635220125786,
+    "rel_l2": 0.005086878929233577
+  },
+  "blocks-255/self_attn.selection": {
+    "cases": 21,
+    "max_abs_over_max_ref": 0.0,
+    "rel_l2": 0.0
+  },
+  "blocks-255/self_attn.values": {
+    "cases": 20,
+    "max_abs_over_max_ref": 0.0,
+    "rel_l2": 0.0
+  },
+  "blocks-256/linear_attn.conv_state": {
+    "cases": 60,
+    "max_abs_over_max_ref": 0.0,
+    "rel_l2": 0.0
+  },
+  "blocks-256/linear_attn.out": {
+    "cases": 60,
+    "max_abs_over_max_ref": 0.004807692307692308,
+    "rel_l2": 0.0013238008529696556
+  },
+  "blocks-256/linear_attn.state": {
+    "cases": 60,
+    "max_abs_over_max_ref": 4.7624962785617924e-05,
+    "rel_l2": 3.383679754436172e-05
+  },
+  "blocks-256/qsa_queries": {
+    "cases": 39990,
+    "max_abs_over_max_ref": 0.0,
+    "rel_l2": 0.0
+  },
+  "blocks-256/self_attn.keys": {
+    "cases": 20,
+    "max_abs_over_max_ref": 0.0,
+    "rel_l2": 0.0
+  },
+  "blocks-256/self_attn.out": {
+    "cases": 20,
+    "max_abs_over_max_ref": 0.007861635220125786,
+    "rel_l2": 0.005078465745420894
+  },
+  "blocks-256/self_attn.selection": {
+    "cases": 21,
+    "max_abs_over_max_ref": 0.0,
+    "rel_l2": 0.0
+  },
+  "blocks-256/self_attn.values": {
+    "cases": 20,
+    "max_abs_over_max_ref": 0.0,
+    "rel_l2": 0.0
+  },
+  "blocks-3998/linear_attn.conv_state": {
+    "cases": 60,
+    "max_abs_over_max_ref": 0.0,
+    "rel_l2": 0.0
+  },
+  "blocks-3998/linear_attn.out": {
+    "cases": 60,
+    "max_abs_over_max_ref": 0.00390625,
+    "rel_l2": 0.0018287036027856947
+  },
+  "blocks-3998/linear_attn.state": {
+    "cases": 60,
+    "max_abs_over_max_ref": 4.904078043954551e-05,
+    "rel_l2": 3.398078138407418e-05
+  },
+  "blocks-3998/qsa_queries": {
+    "cases": 39990,
+    "max_abs_over_max_ref": 0.0,
+    "rel_l2": 0.0
+  },
+  "blocks-3998/self_attn.keys": {
+    "cases": 20,
+    "max_abs_over_max_ref": 0.0,
+    "rel_l2": 0.0
+  },
+  "blocks-3998/self_attn.out": {
+    "cases": 20,
+    "max_abs_over_max_ref": 0.007633587786259542,
+    "rel_l2": 0.004989539292263793
+  },
+  "blocks-3998/self_attn.selection": {
+    "cases": 21,
+    "max_abs_over_max_ref": 2.882685379290706e-08,
+    "rel_l2": 5.13347022587269e-05
+  },
+  "blocks-3998/self_attn.values": {
+    "cases": 20,
+    "max_abs_over_max_ref": 0.0,
+    "rel_l2": 0.0
+  }
+}

@@ -1,0 +1,50 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/rllm-pool",
+    "crates/rllm-cuda",
+    "crates/rllm-bench-step0",
+    "crates/rllm-checkpoint",
+    "crates/rllm-runtime",
+    "crates/rllm-server",
+    "crates/rllm-text",
+    "crates/rllm-image",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+
+[workspace.dependencies]
+rllm-pool = { path = "crates/rllm-pool" }
+rllm-cuda = { path = "crates/rllm-cuda" }
+rllm-checkpoint = { path = "crates/rllm-checkpoint" }
+rllm-runtime = { path = "crates/rllm-runtime" }
+rllm-text = { path = "crates/rllm-text" }
+cudarc = { version = "0.19", default-features = false, features = [
+    "std",
+    "driver",
+    "nvrtc",
+    "cublaslt",
+    "dynamic-loading",
+    "cuda-version-from-build-system",
+    "fallback-latest",
+] }
+
+# The tests of the server decode the largest images that it takes. Not optimized, one takes longer than a
+# test may wait. Overflow checks and debug assertions stay on.
+[profile.dev.package.rllm-image]
+opt-level = 3
+# The masks of answers with a grammar are compared with a check of all 248,044 tokens one by one.
+[profile.dev.package.rllm-text]
+opt-level = 3
+[profile.dev.package.miniz_oxide]
+opt-level = 3
+[profile.dev.package.sha2]
+opt-level = 3
+[profile.dev.package.mozjpeg-sys]
+opt-level = 3
+[profile.dev.package.libwebp-sys]
+opt-level = 3

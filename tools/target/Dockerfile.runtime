@@ -1,0 +1,71 @@
+# The image that serves. Built by tools/target/rllm-service.sh build, which
+# makes the build context: src/ (Cargo.toml, Cargo.lock, crates/, tools/target/runtime/) and crates/
+# (what Cargo.lock names, from the volume rllm-cargo-registry, checked by runtime/crates.sh).
+# No step uses a network.
+#
+# Build stage: the toolchain image of tools/target/Dockerfile. Run stage: a plain Ubuntu of the same
+# release (one glibc for both) with the server, the three libraries that it opens and two scripts.
+ARG BUILD_IMAGE=rllm-build:cuda13.0
+ARG RUN_IMAGE=ubuntu:24.04
+
+FROM ${BUILD_IMAGE} AS build
+ARG RLLM_COMMIT=unknown
+ARG RLLM_DIRTY=1
+ARG JOBS=8
+COPY crates/ /opt/cargo/registry/
+COPY src/ /build/
+WORKDIR /build
+# The server prints RLLM_COMMIT and RLLM_DIRTY when it starts (crates/rllm-server/src/build_info.rs).
+RUN CARGO_NET_OFFLINE=true CARGO_TARGET_DIR=/target CARGO_BUILD_JOBS="${JOBS}" CARGO_TERM_COLOR=never \
+    RLLM_COMMIT="${RLLM_COMMIT}" RLLM_DIRTY="${RLLM_DIRTY}" \
+    cargo build --release --locked --offline -p rllm-server
+# What the server opens by name while it runs (cudarc loads nvrtc and cublasLt, NVRTC loads its
+# builtins); libcuda and the rest of the driver come from the host. runtime-libs.sh compares this list
+# with a running server. Each file gets the name it is opened by, without the links beside it.
+# The right answers of the self-check, if the tree has them, go beside the program, where it looks
+# for them (rllm-service.sh write-self-check makes them).
+RUN set -eu; mkdir -p /out/lib; \
+    cp /target/release/rllm-server /out/; \
+    sha256sum /out/rllm-server | cut -d' ' -f1 > /out/binary.sha256; \
+    cuda=/usr/local/cuda/lib64; \
+    nvrtc=$(ls "$cuda" | grep -E '^libnvrtc\.so\.[0-9]+$'); \
+    builtins=$(ls "$cuda" | grep -E '^libnvrtc-builtins\.so\.[0-9]+\.[0-9]+$'); \
+    cublaslt=$(ls "$cuda" | grep -E '^libcublasLt\.so\.[0-9]+$'); \
+    for name in "$nvrtc" "$builtins" "$cublaslt"; do cp -L "$cuda/$name" "/out/lib/$name"; done; \
+    cp tools/target/runtime/entrypoint.sh tools/target/runtime/healthcheck.sh /out/; \
+    for file in tools/target/runtime/self-check.*.json; do if [ -f "$file" ]; then cp "$file" /out/; fi; done; \
+    ls -l /out /out/lib
+
+FROM ${RUN_IMAGE}
+ARG RLLM_COMMIT=unknown
+ARG RLLM_DIRTY=1
+ARG RLLM_TREE=unknown
+ARG RLLM_BINARY_SHA256=unknown
+COPY --from=build /out/ /opt/rllm/
+# The label must be true, every library must resolve, and no toolchain may be here. The two
+# directories are writable for whatever user compose names; a new volume on /cache keeps the mode.
+RUN set -eu; cd /opt/rllm; chmod -R a+rX .; chmod 755 rllm-server ./*.sh; \
+    echo "${RLLM_BINARY_SHA256}  rllm-server" | sha256sum -c -; \
+    for file in rllm-server lib/*; do \
+        if LD_LIBRARY_PATH=/opt/rllm/lib ldd "$file" | grep 'not found'; then echo "$file does not resolve" >&2; exit 1; fi; \
+    done; \
+    for tool in cargo rustc nvcc gcc; do \
+        if command -v "$tool"; then echo "$tool is in the run stage" >&2; exit 1; fi; \
+    done; \
+    mkdir -m 1777 /cache /var/lib/rllm
+# CUDA_CACHE_PATH: compiled kernels of NVRTC and the driver. Set here so that no HOME is needed.
+# The driver libraries that the container toolkit mounts are those of "compute" and "utility".
+ENV LD_LIBRARY_PATH=/opt/rllm/lib \
+    CUDA_CACHE_PATH=/cache \
+    HOME=/var/lib/rllm \
+    NVIDIA_DRIVER_CAPABILITIES=compute,utility
+LABEL org.opencontainers.image.title="rllm-server" \
+      org.opencontainers.image.revision="${RLLM_COMMIT}" \
+      rllm.commit="${RLLM_COMMIT}" \
+      rllm.dirty="${RLLM_DIRTY}" \
+      rllm.tree.sha256="${RLLM_TREE}" \
+      rllm.binary.sha256="${RLLM_BINARY_SHA256}"
+USER 10001:10001
+# Loading takes 48 to 59 s, 103 s when the checkpoint is not in the page cache.
+HEALTHCHECK --interval=10s --timeout=5s --start-period=300s --retries=3 CMD ["/opt/rllm/healthcheck.sh"]
+ENTRYPOINT ["/opt/rllm/entrypoint.sh"]

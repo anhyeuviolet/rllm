@@ -1,0 +1,3344 @@
+{
+"of": "edits",
+"format": 1,
+"seed": 20261226,
+"tokenizer": "8dde380a6405e935f5de16a99eb61c824f3f814dd1ed298784c72babb7a03cdd",
+"window": 32,
+"sources": [
+[
+"python-3.13.2",
+"PSF-2.0",
+222,
+"c8b1f5acbf6b7294"
+],
+[
+"accesskit_atspi_common-0.21.2",
+"MIT OR Apache-2.0",
+2,
+"5806e7f78bfdc064"
+],
+[
+"accesskit_consumer-0.39.3",
+"MIT OR Apache-2.0",
+1,
+"b33da21f0597e059"
+],
+[
+"accesskit_ios-0.3.0",
+"MIT OR Apache-2.0",
+4,
+"8a001d11bf1a7816"
+],
+[
+"accesskit_unix-0.24.2",
+"MIT OR Apache-2.0",
+1,
+"6f9915dd02cd2d07"
+],
+[
+"accesskit_windows-0.35.3",
+"MIT OR Apache-2.0",
+2,
+"f1f318edfb26f942"
+],
+[
+"adler2-2.0.1",
+"0BSD OR MIT OR Apache-2.0",
+1,
+"8cafc2151a3365e5"
+],
+[
+"ahash-0.8.17",
+"MIT OR Apache-2.0",
+3,
+"50891d5684dfcc1e"
+],
+[
+"aho-corasick-1.1.5",
+"Unlicense OR MIT",
+6,
+"db5cf3da5db61607"
+],
+[
+"allocator-api2-0.2.22",
+"MIT OR Apache-2.0",
+4,
+"2c1b7cbe077af820"
+],
+[
+"android-activity-0.6.2",
+"MIT OR Apache-2.0",
+5,
+"3a7277eba86b659e"
+],
+[
+"android_system_properties-0.1.7",
+"MIT OR Apache-2.0",
+1,
+"e28c98595963055d"
+],
+[
+"anstream-1.0.0",
+"MIT OR Apache-2.0",
+2,
+"52d6796a761a0ce7"
+],
+[
+"anstyle-1.0.14",
+"MIT OR Apache-2.0",
+1,
+"f93b42bad8422bbe"
+],
+[
+"anstyle-wincon-3.0.11",
+"MIT OR Apache-2.0",
+1,
+"13877f19030bacb0"
+],
+[
+"anyhow-1.0.105",
+"MIT OR Apache-2.0",
+5,
+"085c06f3789dbc1c"
+],
+[
+"arboard-3.7.0",
+"MIT OR Apache-2.0",
+2,
+"8192cce386c6e756"
+],
+[
+"ash-0.38.0+1.3.281",
+"MIT OR Apache-2.0",
+6,
+"be9a414f623800c7"
+],
+[
+"async-io-2.7.0",
+"Apache-2.0 OR MIT",
+3,
+"2f80b3de08e27942"
+],
+[
+"async-lock-3.5.0",
+"Apache-2.0 OR MIT",
+1,
+"a30a12942f6c7b90"
+],
+[
+"async-process-2.6.0",
+"Apache-2.0 OR MIT",
+2,
+"ecbd1a955d32cfbb"
+],
+[
+"async-recursion-1.2.0",
+"MIT OR Apache-2.0",
+1,
+"f741bdf9ac94348e"
+],
+[
+"async-signal-0.2.15",
+"Apache-2.0 OR MIT",
+1,
+"7c4847d436d4f4d2"
+],
+[
+"async-task-4.8.0",
+"Apache-2.0 OR MIT",
+3,
+"0b942a2847ca04e7"
+],
+[
+"async-trait-0.1.92",
+"MIT OR Apache-2.0",
+3,
+"2ef48aba268ba4d5"
+],
+[
+"atomic-waker-1.1.2",
+"Apache-2.0 OR MIT",
+1,
+"923dae6137a64b70"
+],
+[
+"atspi-common-0.13.0",
+"Apache-2.0 OR MIT",
+6,
+"4af4c02acada4237"
+],
+[
+"atspi-proxies-0.13.0",
+"Apache-2.0 OR MIT",
+1,
+"a9a8e7ca058de13d"
+],
+[
+"autocfg-1.5.2",
+"Apache-2.0 OR MIT",
+1,
+"e81585a121561b30"
+],
+[
+"axum-0.8.9",
+"MIT",
+13,
+"6e06e0d36ec9c73f"
+],
+[
+"axum-core-0.5.6",
+"MIT",
+2,
+"4487c2d2975f732d"
+],
+[
+"base64-0.23.1",
+"MIT OR Apache-2.0",
+6,
+"be8c863a2e09b0c1"
+],
+[
+"base64ct-1.8.3",
+"Apache-2.0 OR MIT",
+4,
+"5683ff6693fb4050"
+],
+[
+"bitflags-2.13.2",
+"MIT OR Apache-2.0",
+3,
+"497f3c55d0c8d38a"
+],
+[
+"blake3-1.8.7",
+"CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception",
+4,
+"dee5b423e194e3ee"
+],
+[
+"block-buffer-0.12.1",
+"MIT OR Apache-2.0",
+1,
+"598a7650afccec1c"
+],
+[
+"block2-0.6.2",
+"MIT",
+6,
+"b13a19f7b36f1238"
+],
+[
+"bytemuck-1.25.2",
+"Zlib OR Apache-2.0 OR MIT",
+3,
+"bbb2e6be6317ae5b"
+],
+[
+"bytes-1.12.2",
+"MIT",
+2,
+"837d5d0548f23f3c"
+],
+[
+"calloop-0.14.5",
+"MIT",
+1,
+"7dae323c9bb65bdc"
+],
+[
+"calloop-wayland-source-0.4.2",
+"MIT",
+2,
+"eed607bd179843a9"
+],
+[
+"cc-1.16.0",
+"MIT OR Apache-2.0",
+10,
+"b6414d7f145735a0"
+],
+[
+"cfg-if-1.0.5",
+"MIT OR Apache-2.0",
+1,
+"901d9b438fe882cc"
+],
+[
+"cgl-0.3.2",
+"MIT / Apache-2.0",
+1,
+"76f0b0fb114ecb0e"
+],
+[
+"chrono-0.4.46",
+"MIT OR Apache-2.0",
+4,
+"248a6eb47299281e"
+],
+[
+"cidr-0.3.2",
+"MIT",
+2,
+"33a630646630234d"
+],
+[
+"clap-4.6.9",
+"MIT OR Apache-2.0",
+8,
+"b94bfe3075cd208b"
+],
+[
+"clap_builder-4.6.7",
+"MIT OR Apache-2.0",
+7,
+"e6f5b780415e9652"
+],
+[
+"clap_derive-4.6.9",
+"MIT OR Apache-2.0",
+3,
+"0082f0ddb18dbaf4"
+],
+[
+"clipboard-win-5.5.1",
+"BSL-1.0",
+3,
+"383cc530db687cf6"
+],
+[
+"codespan-reporting-0.13.1",
+"Apache-2.0",
+2,
+"cd2be9b907e69a6c"
+],
+[
+"color-0.3.3",
+"Apache-2.0 OR MIT",
+1,
+"7729560b11e14c9d"
+],
+[
+"concurrent-queue-2.5.0",
+"Apache-2.0 OR MIT",
+1,
+"70c0660c8b66100e"
+],
+[
+"const-oid-0.10.2",
+"Apache-2.0 OR MIT",
+5,
+"5cda3b02739dbe5a"
+],
+[
+"constant_time_eq-0.6.2",
+"CC0-1.0 OR MIT-0 OR Apache-2.0",
+1,
+"f296c3bdc630fab1"
+],
+[
+"core-graphics-0.23.2",
+"MIT OR Apache-2.0",
+3,
+"86f4f7f7181988df"
+],
+[
+"cpufeatures-0.3.1",
+"MIT OR Apache-2.0",
+1,
+"f294daa14f1ced3e"
+],
+[
+"crc32fast-1.5.6",
+"MIT OR Apache-2.0",
+2,
+"30e9bf00be5d9678"
+],
+[
+"crossbeam-deque-0.8.8",
+"MIT OR Apache-2.0",
+1,
+"6d6b55c1315feda3"
+],
+[
+"crossbeam-epoch-0.9.21",
+"MIT OR Apache-2.0",
+2,
+"caab2e75f6a266f0"
+],
+[
+"crossbeam-utils-0.8.23",
+"MIT OR Apache-2.0",
+3,
+"9521734b8759cfea"
+],
+[
+"crunchy-0.2.4",
+"MIT",
+1,
+"88d9ff40066d57f5"
+],
+[
+"cudarc-0.19.10",
+"MIT OR Apache-2.0",
+6,
+"20cccb87e5cd5797"
+],
+[
+"der-0.8.2",
+"Apache-2.0 OR MIT",
+19,
+"0a95dd39cfd5c765"
+],
+[
+"dify-0.8.0",
+"MIT",
+2,
+"9067ff6a9a8a308a"
+],
+[
+"digest-0.11.3",
+"MIT OR Apache-2.0",
+3,
+"b9f2056465839a4e"
+],
+[
+"dispatch-0.2.0",
+"MIT",
+3,
+"c7f9220e8df3a3d8"
+],
+[
+"dispatch2-0.3.1",
+"Zlib OR Apache-2.0 OR MIT",
+6,
+"d80426bbe47bc33e"
+],
+[
+"displaydoc-0.2.7",
+"MIT OR Apache-2.0",
+2,
+"908cc751662267af"
+],
+[
+"ecolor-0.38.1",
+"MIT OR Apache-2.0",
+3,
+"ce642d6122c5233a"
+],
+[
+"eframe-0.38.1",
+"MIT OR Apache-2.0",
+11,
+"7fcd40eb6d44c7eb"
+],
+[
+"egui-0.38.1",
+"MIT OR Apache-2.0",
+34,
+"a1bd48230235dd54"
+],
+[
+"egui-wgpu-0.38.1",
+"MIT OR Apache-2.0",
+2,
+"62ae644bbd21a494"
+],
+[
+"egui-winit-0.38.1",
+"MIT OR Apache-2.0",
+1,
+"30acc29b6f4f56c1"
+],
+[
+"egui_extras-0.38.1",
+"MIT OR Apache-2.0",
+6,
+"91d41d5539b795f2"
+],
+[
+"egui_glow-0.38.1",
+"MIT OR Apache-2.0",
+2,
+"68415a81645670b2"
+],
+[
+"egui_kittest-0.38.1",
+"MIT OR Apache-2.0",
+6,
+"38d0212570705fde"
+],
+[
+"emath-0.38.1",
+"MIT OR Apache-2.0",
+5,
+"020c74f6c62d9b71"
+],
+[
+"endi-1.1.1",
+"MIT",
+1,
+"67cf79ec7015f2be"
+],
+[
+"enumflags2-0.7.12",
+"MIT OR Apache-2.0",
+1,
+"d4daefba38732c00"
+],
+[
+"enumflags2_derive-0.7.12",
+"MIT OR Apache-2.0",
+1,
+"0d0fde3b532c8e1e"
+],
+[
+"epaint-0.38.1",
+"MIT OR Apache-2.0",
+13,
+"0415943bd6c66ace"
+],
+[
+"epaint_default_fonts-0.38.1",
+"(MIT OR Apache-2.0) AND OFL-1.1 AND Ubuntu-font-1.0",
+1,
+"2e27d0691014699a"
+],
+[
+"equivalent-1.0.3",
+"Apache-2.0 OR MIT",
+1,
+"0061253f82e1b8c0"
+],
+[
+"errno-0.3.15",
+"MIT OR Apache-2.0",
+1,
+"be1681fdbad5cba1"
+],
+[
+"error-code-3.4.0",
+"BSL-1.0",
+3,
+"ea2ec56687d7e35c"
+],
+[
+"event-listener-5.4.2",
+"Apache-2.0 OR MIT",
+1,
+"b0dd17fcd7c5599a"
+],
+[
+"fancy-regex-0.14.0",
+"MIT",
+2,
+"7e888ece386f568d"
+],
+[
+"fastrand-2.5.0",
+"Apache-2.0 OR MIT",
+1,
+"97e5f084bf02d7ba"
+],
+[
+"fax-0.2.7",
+"MIT",
+1,
+"76851b33309cd4db"
+],
+[
+"fdeflate-0.3.7",
+"MIT OR Apache-2.0",
+3,
+"8e24a50b48d59164"
+],
+[
+"find-msvc-tools-0.1.18",
+"MIT OR Apache-2.0",
+1,
+"d0fa6ccd58521fca"
+],
+[
+"flatbuffers-25.12.19",
+"Apache-2.0",
+2,
+"83e7ce5c7e63166a"
+],
+[
+"flate2-1.1.11",
+"MIT OR Apache-2.0",
+2,
+"1701e80c61372ed6"
+],
+[
+"foldhash-0.2.0",
+"Zlib",
+1,
+"eeb3286657bb89c4"
+],
+[
+"font-types-0.12.7",
+"MIT OR Apache-2.0",
+5,
+"ec05f42d1efb7297"
+],
+[
+"fontique-0.13.0",
+"Apache-2.0 OR MIT",
+8,
+"4bbd16766940527a"
+],
+[
+"foreign-types-macros-0.2.4",
+"MIT/Apache-2.0",
+1,
+"809020d993b65126"
+],
+[
+"futures-channel-0.3.34",
+"MIT OR Apache-2.0",
+3,
+"1d1eba0e96e0f611"
+],
+[
+"futures-core-0.3.34",
+"MIT OR Apache-2.0",
+1,
+"a1b340a217329565"
+],
+[
+"futures-executor-0.3.34",
+"MIT OR Apache-2.0",
+1,
+"6c9539f8e92e6cf1"
+],
+[
+"futures-macro-0.3.34",
+"MIT OR Apache-2.0",
+1,
+"c08d9f4fccfaa139"
+],
+[
+"futures-util-0.3.34",
+"MIT OR Apache-2.0",
+23,
+"14006b15ee5a13a1"
+],
+[
+"generic-array-0.14.7",
+"MIT",
+2,
+"48f1b235e6d5f0ef"
+],
+[
+"gethostname-1.1.0",
+"Apache-2.0",
+1,
+"2b3ea773724ee4ab"
+],
+[
+"getrandom-0.4.4",
+"MIT OR Apache-2.0",
+7,
+"3048ea67b086e6b2"
+],
+[
+"glifo-0.5.0",
+"Apache-2.0 OR MIT",
+2,
+"40d95644b631ce9d"
+],
+[
+"glob-0.3.4",
+"MIT OR Apache-2.0",
+1,
+"f0411e229476ef85"
+],
+[
+"glow-0.17.0",
+"MIT OR Apache-2.0 OR Zlib",
+1,
+"4037a313dd7b7c51"
+],
+[
+"glutin-0.32.3",
+"Apache-2.0",
+11,
+"f4ce53f0665cece5"
+],
+[
+"glutin-winit-0.5.0",
+"MIT",
+1,
+"0473f0715cff9841"
+],
+[
+"gpu-allocator-0.28.0",
+"MIT OR Apache-2.0",
+6,
+"3e48ba4caeac1096"
+],
+[
+"guillotiere-0.7.0",
+"MIT/Apache-2.0",
+1,
+"47cd52ec82f929a1"
+],
+[
+"half-2.7.1",
+"MIT OR Apache-2.0",
+1,
+"2eb0cec8f56d82fd"
+],
+[
+"harfrust-0.15.0",
+"MIT",
+27,
+"069aa1584ff42917"
+],
+[
+"hashbrown-0.17.2",
+"MIT OR Apache-2.0",
+2,
+"05aa581d79ca4bdc"
+],
+[
+"hermit-abi-0.5.3",
+"MIT OR Apache-2.0",
+2,
+"3709151a5fc66999"
+],
+[
+"hex-0.4.3",
+"MIT OR Apache-2.0",
+1,
+"a0317a70b62819b5"
+],
+[
+"http-1.6.0",
+"MIT OR Apache-2.0",
+6,
+"97b63c4506b5f611"
+],
+[
+"http-body-1.1.0",
+"MIT",
+2,
+"f23c7e6b067af85a"
+],
+[
+"http-body-util-0.1.5",
+"MIT",
+5,
+"d48acd4a48d6be28"
+],
+[
+"httparse-1.10.1",
+"MIT OR Apache-2.0",
+2,
+"c3d486bee4523349"
+],
+[
+"hybrid-array-0.4.12",
+"MIT OR Apache-2.0",
+3,
+"cdd500892dd293ec"
+],
+[
+"hyper-1.13.1",
+"MIT",
+17,
+"90c3bdda7952c5d0"
+],
+[
+"hyper-util-0.1.22",
+"MIT",
+6,
+"bacc47c5d483723e"
+],
+[
+"iana-time-zone-0.1.65",
+"MIT OR Apache-2.0",
+3,
+"d59a39362f4dc1b3"
+],
+[
+"image-0.25.10",
+"MIT OR Apache-2.0",
+14,
+"22af7505fd5c2ff7"
+],
+[
+"indexmap-2.15.0",
+"Apache-2.0 OR MIT",
+4,
+"35a625d73cbf8457"
+],
+[
+"itertools-0.15.0",
+"MIT OR Apache-2.0",
+19,
+"4a15d845853470b9"
+],
+[
+"jni-0.22.5",
+"MIT OR Apache-2.0",
+7,
+"6bcf48b631bba09e"
+],
+[
+"jni-macros-0.22.5",
+"MIT OR Apache-2.0",
+2,
+"bb9b04c17d164e93"
+],
+[
+"jni-sys-macros-0.4.1",
+"MIT OR Apache-2.0",
+1,
+"69f23f74aef31513"
+],
+[
+"jobserver-0.1.36",
+"MIT OR Apache-2.0",
+4,
+"d2333de06149fc21"
+],
+[
+"kittest-0.5.0",
+"MIT OR Apache-2.0",
+1,
+"10cf15b8fe083885"
+],
+[
+"kurbo-0.13.2",
+"Apache-2.0 OR MIT",
+4,
+"13350d2703fa92df"
+],
+[
+"lazy_static-1.5.1",
+"MIT OR Apache-2.0",
+1,
+"d252f0244f408384"
+],
+[
+"libloading-0.9.1",
+"ISC",
+2,
+"f4884dc616ba5148"
+],
+[
+"libm-0.2.16",
+"MIT",
+13,
+"29a160c399fd0d9a"
+],
+[
+"libredox-0.1.25",
+"MIT",
+1,
+"431d215451530450"
+],
+[
+"linebender_resource_handle-0.1.1",
+"Apache-2.0 OR MIT",
+1,
+"273499cdda7baed8"
+],
+[
+"litrs-1.1.0",
+"MIT OR Apache-2.0",
+4,
+"9af6e2e211817627"
+],
+[
+"lock_api-0.4.14",
+"MIT OR Apache-2.0",
+1,
+"591e57df63b01b18"
+],
+[
+"log-0.4.35",
+"MIT OR Apache-2.0",
+2,
+"8c14740e37878897"
+],
+[
+"matchit-0.8.4",
+"MIT AND BSD-3-Clause",
+4,
+"8719a5d7cc32bb80"
+],
+[
+"memchr-2.8.4",
+"Unlicense OR MIT",
+4,
+"2d46b80c2d838c3b"
+],
+[
+"mime-0.3.18",
+"MIT OR Apache-2.0",
+1,
+"202764d7431404a9"
+],
+[
+"mime_guess2-2.3.1",
+"MIT",
+1,
+"3510260049cf15ec"
+],
+[
+"miniz_oxide-0.9.1",
+"MIT OR Zlib OR Apache-2.0",
+3,
+"5cb5b48be254137e"
+],
+[
+"mio-1.2.6",
+"MIT",
+16,
+"3d16f5c52e45ca46"
+],
+[
+"moxcms-0.8.2",
+"BSD-3-Clause OR Apache-2.0",
+2,
+"c6690d99441caf7b"
+],
+[
+"naga-30.0.2",
+"MIT OR Apache-2.0",
+47,
+"4c3bff77bda5abbe"
+],
+[
+"native-tls-0.2.18",
+"MIT OR Apache-2.0",
+1,
+"f90ffa247706bbe6"
+],
+[
+"ndk-0.9.0",
+"MIT OR Apache-2.0",
+9,
+"b2b9a46f2ae0d03a"
+],
+[
+"nix-0.32.0",
+"MIT",
+16,
+"9757c01785f39907"
+],
+[
+"nu-ansi-term-0.50.3",
+"MIT",
+2,
+"f2a17b3981c4ce37"
+],
+[
+"num-traits-0.2.19",
+"MIT OR Apache-2.0",
+4,
+"a499a39408391ea7"
+],
+[
+"num_enum-0.7.6",
+"BSD-3-Clause OR MIT OR Apache-2.0",
+1,
+"c325b8ec4eaa4f03"
+],
+[
+"num_enum_derive-0.7.6",
+"BSD-3-Clause OR MIT OR Apache-2.0",
+1,
+"f45be7e6803bdf55"
+],
+[
+"objc2-0.6.5",
+"MIT",
+26,
+"9f8e909201a8fc14"
+],
+[
+"object-0.41.0",
+"Apache-2.0 OR MIT",
+22,
+"6716795d59048662"
+],
+[
+"once_cell-1.21.4",
+"MIT OR Apache-2.0",
+1,
+"5339e20058a97765"
+],
+[
+"opus-pure-0.2.4",
+"BSD-3-Clause",
+17,
+"21801a4044007d2c"
+],
+[
+"orbclient-0.3.55",
+"MIT",
+2,
+"a190a26b524f1d73"
+],
+[
+"parking_lot_core-0.9.12",
+"MIT OR Apache-2.0",
+2,
+"a6f92e0828c3ac50"
+],
+[
+"parlance-0.1.2",
+"Apache-2.0 OR MIT",
+4,
+"fd170be34f029f68"
+],
+[
+"pem-rfc7468-1.0.0",
+"Apache-2.0 OR MIT",
+3,
+"a4f1714eb2e4fd1d"
+],
+[
+"peniko-0.6.1",
+"Apache-2.0 OR MIT",
+2,
+"2990cc7ea1c5b4da"
+],
+[
+"phf-0.14.0",
+"MIT",
+2,
+"f7878f17c6046583"
+],
+[
+"phf_generator-0.14.0",
+"MIT",
+2,
+"94c5e57302c0ef88"
+],
+[
+"pin-project-1.2.0",
+"Apache-2.0 OR MIT",
+2,
+"f7da29d73d97fd68"
+],
+[
+"pin-project-internal-1.2.0",
+"Apache-2.0 OR MIT",
+1,
+"acb78ce673b37197"
+],
+[
+"pkg-config-0.3.34",
+"MIT OR Apache-2.0",
+1,
+"48c8910941ca280c"
+],
+[
+"plain-0.2.3",
+"MIT/Apache-2.0",
+1,
+"2498ff51e76e4541"
+],
+[
+"png-0.18.1",
+"MIT OR Apache-2.0",
+7,
+"6a629146fdb254ad"
+],
+[
+"polling-3.12.0",
+"Apache-2.0 OR MIT",
+2,
+"06e6ef920c1237bd"
+],
+[
+"pollster-1.0.3",
+"MIT OR Apache-2.0",
+1,
+"c66a02a5573790d8"
+],
+[
+"polycool-0.4.0",
+"MIT OR Apache-2.0",
+3,
+"81e85295c39fcd5c"
+],
+[
+"portable-atomic-1.15.0",
+"Apache-2.0 OR MIT",
+6,
+"d5c07ff7b67690db"
+],
+[
+"portable-atomic-util-0.2.8",
+"Apache-2.0 OR MIT",
+1,
+"43a7c25f0b456d40"
+],
+[
+"proc-macro2-1.0.109",
+"MIT OR Apache-2.0",
+2,
+"be4787b10a996d93"
+],
+[
+"quick-xml-0.41.0",
+"MIT",
+8,
+"5a08476abed4a3ec"
+],
+[
+"r-efi-7.2.0",
+"MIT OR Apache-2.0 OR LGPL-2.1-or-later",
+4,
+"0ce0293dda02dd1a"
+],
+[
+"rand-0.8.8",
+"MIT OR Apache-2.0",
+8,
+"1af4aa0c98989615"
+],
+[
+"raw-window-handle-0.6.2",
+"MIT OR Apache-2.0 OR Zlib",
+1,
+"9955a7a24f8918fb"
+],
+[
+"raw-window-metal-1.1.0",
+"MIT OR Apache-2.0",
+1,
+"12381fa75773068a"
+],
+[
+"rayon-1.12.0",
+"MIT OR Apache-2.0",
+11,
+"7010107a0cf37277"
+],
+[
+"rayon-core-1.13.0",
+"MIT OR Apache-2.0",
+7,
+"16b502964bd2ec9f"
+],
+[
+"read-fonts-0.46.0",
+"MIT OR Apache-2.0",
+23,
+"5ae89f83113924d1"
+],
+[
+"redox_syscall-0.9.5",
+"MIT",
+5,
+"d68bbaba7b379563"
+],
+[
+"regex-1.13.2",
+"MIT OR Apache-2.0",
+1,
+"6cc454ee366c33e4"
+],
+[
+"regex-automata-0.4.19",
+"MIT OR Apache-2.0",
+19,
+"a96a5d7fb8a1bdc3"
+],
+[
+"regex-syntax-0.8.12",
+"MIT OR Apache-2.0",
+3,
+"b7c25ef31e50e948"
+],
+[
+"rfd-0.18.0",
+"MIT",
+9,
+"2cbb6367db8f7492"
+],
+[
+"roxmltree-0.21.3",
+"MIT OR Apache-2.0",
+1,
+"6aa69aed6a12c13c"
+],
+[
+"rustc-hash-2.1.5",
+"Apache-2.0 OR MIT",
+1,
+"c67132c4cf0a7be9"
+],
+[
+"rustc_version-0.4.1",
+"MIT OR Apache-2.0",
+1,
+"6a90f237d93a6152"
+],
+[
+"rustix-1.1.7",
+"Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT",
+15,
+"4743ed0224c81889"
+],
+[
+"rustls-pki-types-1.15.1",
+"MIT OR Apache-2.0",
+1,
+"c3bf5ff0d64dcaac"
+],
+[
+"rustversion-1.0.23",
+"MIT OR Apache-2.0",
+3,
+"6d56849dd5e4d5d3"
+],
+[
+"same-file-1.0.6",
+"Unlicense/MIT",
+1,
+"4c31c51d225359a8"
+],
+[
+"schannel-0.1.30",
+"MIT",
+5,
+"b4217d2b400e67dd"
+],
+[
+"semver-1.0.28",
+"MIT OR Apache-2.0",
+4,
+"284c82e709a812a2"
+],
+[
+"serde-1.0.230",
+"MIT OR Apache-2.0",
+3,
+"868bf98302ff8821"
+],
+[
+"serde_derive-1.0.230",
+"MIT OR Apache-2.0",
+7,
+"0370859966e62778"
+],
+[
+"serde_json-1.0.157",
+"MIT OR Apache-2.0",
+9,
+"0ac8264f2461a274"
+],
+[
+"serde_path_to_error-0.1.20",
+"MIT OR Apache-2.0",
+1,
+"e43c0ceca0d48913"
+],
+[
+"serde_repr-0.1.21",
+"MIT OR Apache-2.0",
+1,
+"ca91ff3754f2f3e4"
+],
+[
+"serde_spanned-1.1.3",
+"MIT OR Apache-2.0",
+1,
+"4b3f8edb4d903b9a"
+],
+[
+"sha2-0.11.0",
+"MIT OR Apache-2.0",
+2,
+"f810b211f150c0de"
+],
+[
+"sharded-slab-0.1.7",
+"MIT",
+3,
+"22577091dc542915"
+],
+[
+"shlex-2.0.1",
+"MIT OR Apache-2.0",
+1,
+"b8c884f9284e2149"
+],
+[
+"signal-hook-registry-1.4.9",
+"MIT OR Apache-2.0",
+1,
+"36b7ddcf2f2c4795"
+],
+[
+"simd-adler32-0.3.10",
+"MIT",
+1,
+"fcc755c3b97552cc"
+],
+[
+"simd_cesu8-1.2.1",
+"Apache-2.0 OR MIT",
+1,
+"fd0127d9b61e3188"
+],
+[
+"simdutf8-0.1.5",
+"MIT OR Apache-2.0",
+2,
+"a5a4b3280783dfd5"
+],
+[
+"skrifa-0.49.0",
+"MIT OR Apache-2.0",
+16,
+"46139832cc5867f3"
+],
+[
+"slotmap-1.1.1",
+"Zlib",
+3,
+"a6aeb4fc05c16935"
+],
+[
+"smithay-client-toolkit-0.20.0",
+"MIT",
+12,
+"f3b72332e3487a1e"
+],
+[
+"smithay-clipboard-0.7.3",
+"MIT",
+2,
+"13911d959083c971"
+],
+[
+"smol_str-0.2.2",
+"MIT OR Apache-2.0",
+1,
+"a382b7aa22f78539"
+],
+[
+"socket2-0.6.7",
+"MIT OR Apache-2.0",
+1,
+"bb3f3fb8758d6af0"
+],
+[
+"static_assertions-1.1.0",
+"MIT OR Apache-2.0",
+3,
+"a4b14ec496e64a14"
+],
+[
+"syn-3.0.10",
+"MIT OR Apache-2.0",
+17,
+"183986c1f539599f"
+],
+[
+"sys-locale-0.3.2",
+"MIT OR Apache-2.0",
+3,
+"7fb85ba3e215ddf9"
+],
+[
+"tempfile-3.27.0",
+"MIT OR Apache-2.0",
+3,
+"65b54009718caf24"
+],
+[
+"thiserror-impl-2.0.24",
+"MIT OR Apache-2.0",
+4,
+"7c89f67020f7ac83"
+],
+[
+"tiff-0.11.3",
+"MIT",
+5,
+"45239e7d7b9a132e"
+],
+[
+"tinyvec-1.13.3",
+"Zlib OR Apache-2.0 OR MIT",
+2,
+"aa2a15439fc1c9fe"
+],
+[
+"tokio-1.55.0",
+"MIT",
+67,
+"e1b4cc9340343868"
+],
+[
+"tokio-macros-2.7.2",
+"MIT",
+2,
+"4dd0dce0e29c8f64"
+],
+[
+"toml-1.2.3+spec-1.1.0",
+"MIT OR Apache-2.0",
+6,
+"2cb3e5b8a1e72eca"
+],
+[
+"toml_edit-0.25.22+spec-1.1.0",
+"MIT OR Apache-2.0",
+6,
+"3c754a689ffd6289"
+],
+[
+"toml_parser-1.1.7+spec-1.1.0",
+"MIT OR Apache-2.0",
+2,
+"0e83875a454d79e1"
+],
+[
+"tower-0.5.3",
+"MIT",
+18,
+"c5942e5590dc9b74"
+],
+[
+"tower-layer-0.3.3",
+"MIT",
+1,
+"e4ec5f5ab58200ff"
+],
+[
+"tracelogging-1.2.4",
+"MIT",
+1,
+"341f8e930126ed99"
+],
+[
+"tracelogging_macros-1.2.3",
+"MIT",
+7,
+"81a1d095d4e8de1e"
+],
+[
+"tracing-0.1.45",
+"MIT",
+2,
+"acace57d9debfd4c"
+],
+[
+"tracing-attributes-0.1.32",
+"MIT",
+2,
+"64503293131de3b3"
+],
+[
+"tracing-core-0.1.37",
+"MIT",
+5,
+"0ea605e884e3fca2"
+],
+[
+"tracing-subscriber-0.3.23",
+"MIT",
+4,
+"0ba587db5af093bb"
+],
+[
+"type-map-0.5.1",
+"MIT/Apache-2.0",
+1,
+"c12a2f31aec6c950"
+],
+[
+"typed-path-0.13.0",
+"MIT OR Apache-2.0",
+6,
+"7ca108bac7a9d830"
+],
+[
+"typenum-1.20.1",
+"MIT OR Apache-2.0",
+3,
+"e4e91fa38428d2cc"
+],
+[
+"uds_windows-1.2.1",
+"MIT",
+1,
+"87e442ca8f5d8d61"
+],
+[
+"ureq-3.4.2",
+"MIT OR Apache-2.0",
+16,
+"5520c1ce211f3079"
+],
+[
+"ureq-proto-0.6.4",
+"MIT OR Apache-2.0",
+8,
+"73f493e10e15b758"
+],
+[
+"utf8-zero-0.8.1",
+"MIT OR Apache-2.0",
+2,
+"0418146a57fa2808"
+],
+[
+"utf8_iter-1.1.0",
+"Apache-2.0 OR MIT",
+1,
+"400eea2a964fcc1d"
+],
+[
+"utf8parse-0.2.2",
+"Apache-2.0 OR MIT",
+1,
+"fa2c5405615fbb19"
+],
+[
+"uuid-1.30.0",
+"Apache-2.0 OR MIT",
+2,
+"dde58a771fbb59da"
+],
+[
+"vello_common-0.4.0",
+"Apache-2.0 OR MIT",
+9,
+"f93fb3a800a1fab8"
+],
+[
+"vello_cpu-0.4.0",
+"Apache-2.0 OR MIT",
+11,
+"93f5bf8fe2a3d287"
+],
+[
+"walkdir-2.5.1",
+"Unlicense/MIT",
+1,
+"74709acfecad9182"
+],
+[
+"wasm-bindgen-0.2.131",
+"MIT OR Apache-2.0",
+2,
+"a4cb1c9a61787b38"
+],
+[
+"wasm-bindgen-macro-support-0.2.131",
+"MIT OR Apache-2.0",
+2,
+"163d578ece6b97e2"
+],
+[
+"wasm-bindgen-shared-0.2.131",
+"MIT OR Apache-2.0",
+2,
+"6fce6fe93013797e"
+],
+[
+"wayland-backend-0.3.17",
+"MIT",
+5,
+"d84bd1ff2072960f"
+],
+[
+"wayland-client-0.31.15",
+"MIT",
+2,
+"00d9ce3f6db5a276"
+],
+[
+"wayland-csd-frame-0.3.0",
+"MIT",
+1,
+"63a45c3e3a705d05"
+],
+[
+"wayland-cursor-0.31.14",
+"MIT",
+1,
+"75848fe12d620efc"
+],
+[
+"wayland-scanner-0.31.11",
+"MIT",
+4,
+"ef7c71374b9ed81f"
+],
+[
+"web-time-1.1.0",
+"MIT OR Apache-2.0",
+2,
+"205241afb93f4233"
+],
+[
+"webbrowser-1.2.9",
+"MIT OR Apache-2.0",
+4,
+"8a55885f304f3260"
+],
+[
+"weezl-0.1.12",
+"MIT OR Apache-2.0",
+3,
+"dc828e3e212de375"
+],
+[
+"wgpu-30.0.2",
+"MIT OR Apache-2.0",
+10,
+"7561de36fb016ed9"
+],
+[
+"wgpu-core-30.0.2",
+"MIT OR Apache-2.0",
+28,
+"3ea92699a040b450"
+],
+[
+"wgpu-hal-30.0.2",
+"MIT OR Apache-2.0",
+31,
+"f443ed192273c09d"
+],
+[
+"wgpu-naga-bridge-30.0.2",
+"MIT OR Apache-2.0",
+1,
+"334826f2618584dd"
+],
+[
+"wgpu-types-30.0.2",
+"MIT OR Apache-2.0",
+8,
+"e29aa1975abc4623"
+],
+[
+"winit-0.30.13",
+"Apache-2.0",
+61,
+"a4612ed51715a6ea"
+],
+[
+"winnow-1.0.5",
+"MIT",
+6,
+"9871592a35cc416d"
+],
+[
+"winreg-0.55.0",
+"MIT",
+1,
+"a8ff4fb1b6786db2"
+],
+[
+"wmi-0.18.4",
+"MIT OR Apache-2.0",
+1,
+"e9fb9a2a799cd4ce"
+],
+[
+"x11-dl-2.21.0",
+"MIT",
+3,
+"2ec07005d872eb6b"
+],
+[
+"x11rb-0.13.2",
+"MIT OR Apache-2.0",
+17,
+"0094db96f287e14c"
+],
+[
+"x11rb-protocol-0.13.2",
+"MIT OR Apache-2.0",
+4,
+"cc35d5a972609d6a"
+],
+[
+"xcursor-0.3.12",
+"MIT",
+1,
+"755248b4caf6f92c"
+],
+[
+"xkbcommon-dl-0.4.2",
+"MIT",
+1,
+"7981e29739d0f302"
+],
+[
+"xml-rs-0.8.29",
+"MIT",
+12,
+"dd03c923ecdabfe4"
+],
+[
+"zbus-5.19.0",
+"MIT",
+29,
+"e79d1a8c0d13bf33"
+],
+[
+"zbus-lockstep-macros-0.5.2",
+"MIT",
+1,
+"a978a886d9eba6d6"
+],
+[
+"zbus_macros-5.19.0",
+"MIT",
+3,
+"a88ee021574d1b6b"
+],
+[
+"zbus_names-4.3.5",
+"MIT",
+1,
+"99f50512cb164795"
+],
+[
+"zcheapstr-1.4.0",
+"MIT",
+1,
+"44034af9028e6804"
+],
+[
+"zerocopy-0.8.66",
+"BSD-2-Clause OR Apache-2.0 OR MIT",
+1,
+"96e4797f5c813492"
+],
+[
+"zerocopy-derive-0.8.66",
+"BSD-2-Clause OR Apache-2.0 OR MIT",
+3,
+"ace9483376870a1a"
+],
+[
+"zeroize-1.9.2",
+"Apache-2.0 OR MIT",
+2,
+"8c2cb7224701298d"
+],
+[
+"zip-9.10.1",
+"MIT",
+19,
+"3b85bb558be85482"
+],
+[
+"zlib-rs-0.6.10",
+"Zlib",
+14,
+"24432d214164fbc4"
+],
+[
+"zopfli-0.8.4",
+"Apache-2.0",
+5,
+"cc4e628f08f3a6c4"
+],
+[
+"zune-core-0.5.6",
+"MIT OR Apache-2.0 OR Zlib",
+5,
+"2f25e8e38e490390"
+],
+[
+"zune-jpeg-0.5.17",
+"MIT OR Apache-2.0 OR Zlib",
+10,
+"d1e64f52a380fed8"
+],
+[
+"zvariant-5.15.1",
+"MIT",
+10,
+"4c5869752a7d3aa5"
+],
+[
+"zvariant_utils-4.2.0",
+"MIT",
+1,
+"5ad4c5b9bb034391"
+]
+],
+"barred": [
+"epaint_default_fonts-0.38.1"
+],
+"contexts": [
+{
+"id": "300k-1",
+"tokens": 300000,
+"end": 291299,
+"opening": 0,
+"files": 101,
+"questions": 18,
+"far": 5,
+"repeated": 0.03568,
+"a": "c1fcc81b1d6ff0d7706299b9aa23d7ac7392b4d81d785fb718b8bc41ba625e22",
+"b": "c1fcc81b1d6ff0d7706299b9aa23d7ac7392b4d81d785fb718b8bc41ba625e22",
+"asked": "959b7c9b6c7272b7bd721243343162f0a08350e436c4a6d2f044c3555ceea6c5"
+},
+{
+"id": "600k-1",
+"tokens": 600000,
+"end": 590374,
+"opening": 0,
+"files": 191,
+"questions": 18,
+"far": 17,
+"repeated": 0.03471,
+"a": "dc69784caa9fd973702212b83c08b5efd6b0ba61a06d7421b24534db1b4dcdbf",
+"b": "dc69784caa9fd973702212b83c08b5efd6b0ba61a06d7421b24534db1b4dcdbf",
+"asked": "a8ad38b81e41b65ef89f04a4324a09f8e6d28a5c276af820cee527e24d8214cb"
+},
+{
+"id": "1048k-1",
+"tokens": 1048576,
+"end": 1040780,
+"opening": 0,
+"files": 327,
+"questions": 18,
+"far": 17,
+"repeated": 0.03116,
+"a": "d1990c540af6a5a45239756dd2d6dae80acf2662daac2f1233875cc306da2769",
+"b": "d1990c540af6a5a45239756dd2d6dae80acf2662daac2f1233875cc306da2769",
+"asked": "cfbe9042c67496cfd7f2661eed0d9a4fe2ddd9b11954d3a22f402b2c0633392e"
+},
+{
+"id": "300k-2",
+"tokens": 300000,
+"end": 291211,
+"opening": 0,
+"files": 82,
+"questions": 18,
+"far": 5,
+"repeated": 0.03324,
+"a": "3775007dd1e2018caa3491caa85e85efdf08994f57adad6f40dded07503485f2",
+"b": "3775007dd1e2018caa3491caa85e85efdf08994f57adad6f40dded07503485f2",
+"asked": "83297bdff5bc58ef9f477242ed324ae45b67bda4ecdb2c0c6c17fe1fdad3cd5e"
+},
+{
+"id": "600k-2",
+"tokens": 600000,
+"end": 590598,
+"opening": 0,
+"files": 187,
+"questions": 18,
+"far": 17,
+"repeated": 0.03033,
+"a": "54bfd2a550f35fc4e502bbcc2efc10a054893e5c77f39317d982a3494901886c",
+"b": "54bfd2a550f35fc4e502bbcc2efc10a054893e5c77f39317d982a3494901886c",
+"asked": "7e5523db79d1316a4321de97ed5a40dac203604a03283e1a040fdad5f4ef2056"
+},
+{
+"id": "1048k-2",
+"tokens": 1048576,
+"end": 1040940,
+"opening": 0,
+"files": 318,
+"questions": 18,
+"far": 17,
+"repeated": 0.03175,
+"a": "34a752be8698f9eb08628afa957e59da7bed1703cdadad62baa3232ff162cb8f",
+"b": "34a752be8698f9eb08628afa957e59da7bed1703cdadad62baa3232ff162cb8f",
+"asked": "e207a4a306c8b6767d3435cbcda824f19d3a5f094f58eca548985dff825ddea1"
+},
+{
+"id": "300k-3",
+"tokens": 300000,
+"end": 291221,
+"opening": 0,
+"files": 86,
+"questions": 18,
+"far": 4,
+"repeated": 0.03475,
+"a": "4ca9b0f7b636899b6ea5d17d01d4cc85664816ad6e3ad08069b433751aa3a91e",
+"b": "4ca9b0f7b636899b6ea5d17d01d4cc85664816ad6e3ad08069b433751aa3a91e",
+"asked": "1deffe78ffb325989e6f47b1f6ecd85fc353f80e62965c5c48c960247eae581e"
+},
+{
+"id": "600k-3",
+"tokens": 600000,
+"end": 590321,
+"opening": 0,
+"files": 181,
+"questions": 18,
+"far": 17,
+"repeated": 0.0274,
+"a": "7fadd37999c980773ffebb720bf3466ccdc896c8dbb7b5e63ed7f3602ecb780c",
+"b": "7fadd37999c980773ffebb720bf3466ccdc896c8dbb7b5e63ed7f3602ecb780c",
+"asked": "d7f7c022df6c49bcc0bc1a29f123127969804758ee418bd3bc750430df7d7ffc"
+},
+{
+"id": "1048k-3",
+"tokens": 1048576,
+"end": 1040755,
+"opening": 0,
+"files": 311,
+"questions": 18,
+"far": 17,
+"repeated": 0.02816,
+"a": "a1c45c2dd540691e5c821bb6b725c1eb61a9bdfda36865f873ce35a42057a25f",
+"b": "a1c45c2dd540691e5c821bb6b725c1eb61a9bdfda36865f873ce35a42057a25f",
+"asked": "de0ed9695a2361002ce8cbeb81ebd95c1f2bb3d9a30997bdf87ba8c23f6d917b"
+},
+{
+"id": "300k-4",
+"tokens": 300000,
+"end": 291909,
+"opening": 0,
+"files": 86,
+"questions": 18,
+"far": 5,
+"repeated": 0.02905,
+"a": "7108cafffb00b66b90a96be2e6e02c87c0ebae42db7b09913d9a69bffb39b798",
+"b": "7108cafffb00b66b90a96be2e6e02c87c0ebae42db7b09913d9a69bffb39b798",
+"asked": "f6de9522b965511444efa028f8af937326e0dbc04f082609457f549e5fe6e3cd"
+},
+{
+"id": "600k-4",
+"tokens": 600000,
+"end": 590337,
+"opening": 0,
+"files": 192,
+"questions": 18,
+"far": 17,
+"repeated": 0.0324,
+"a": "6826fa939e42036a6b9c9c7f35da83fcabfb096766fa578c17c795f61d0cb340",
+"b": "6826fa939e42036a6b9c9c7f35da83fcabfb096766fa578c17c795f61d0cb340",
+"asked": "ee501b978c5dac7b3f23caa7cadee6840faed9eeda3bb335cf1b4b4ae587d8ad"
+},
+{
+"id": "1048k-4",
+"tokens": 1048576,
+"end": 1040777,
+"opening": 0,
+"files": 325,
+"questions": 18,
+"far": 17,
+"repeated": 0.0257,
+"a": "b8d333e5f8f60913157f56821972c8d9689cdd8715efaa0ea6363fa20f5df1b8",
+"b": "b8d333e5f8f60913157f56821972c8d9689cdd8715efaa0ea6363fa20f5df1b8",
+"asked": "a88460f0fb7842c48944a67a3480cc0646becec2889c36c8267bbc0640421c9a"
+},
+{
+"id": "300k-5",
+"tokens": 300000,
+"end": 291691,
+"opening": 0,
+"files": 89,
+"questions": 18,
+"far": 5,
+"repeated": 0.02919,
+"a": "420618ba2a86cec75ce8e71ab7441660c423bcbbd0b8e982b04ace7d67f33c56",
+"b": "420618ba2a86cec75ce8e71ab7441660c423bcbbd0b8e982b04ace7d67f33c56",
+"asked": "50a2f8b5d1dc080f5fb2f2c40c2d68c8b07e7db0595aba341d5df28a1c1ad3ae"
+},
+{
+"id": "600k-5",
+"tokens": 600000,
+"end": 590170,
+"opening": 0,
+"files": 183,
+"questions": 18,
+"far": 17,
+"repeated": 0.03337,
+"a": "d3044c33cca0b97cc6d78cb27f875806f468c7bd400556e8e4f15ed7ddbb2fd9",
+"b": "d3044c33cca0b97cc6d78cb27f875806f468c7bd400556e8e4f15ed7ddbb2fd9",
+"asked": "269b4c7d142455d19ebc8fed28fc91d7acd2de1e579c6bf045c2da74e5dc2927"
+},
+{
+"id": "1048k-5",
+"tokens": 1048576,
+"end": 1041780,
+"opening": 0,
+"files": 314,
+"questions": 18,
+"far": 17,
+"repeated": 0.03159,
+"a": "32817e26978215363acb233bc1e44a0f35d42db0d05b5441df3c536ac31b2aa6",
+"b": "32817e26978215363acb233bc1e44a0f35d42db0d05b5441df3c536ac31b2aa6",
+"asked": "91a25f580515cc96cad2f98f32248b05076cde8b36ff447f93b110a4475611cb"
+},
+{
+"id": "300k-6",
+"tokens": 300000,
+"end": 291149,
+"opening": 0,
+"files": 92,
+"questions": 18,
+"far": 5,
+"repeated": 0.04941,
+"a": "fd75d8ae0777357a36210c61bd354b7152953d7fc68b461ba4bbe3816cced257",
+"b": "fd75d8ae0777357a36210c61bd354b7152953d7fc68b461ba4bbe3816cced257",
+"asked": "820e1c06df8cae99cbb91e00da5c448dd22e069d544a6a16d8033ad3c3600275"
+},
+{
+"id": "600k-6",
+"tokens": 600000,
+"end": 590429,
+"opening": 0,
+"files": 175,
+"questions": 18,
+"far": 17,
+"repeated": 0.03335,
+"a": "503270c0b150d7ff58f58838483d4997169c5086a00ab2d94e0f4cf26949c658",
+"b": "503270c0b150d7ff58f58838483d4997169c5086a00ab2d94e0f4cf26949c658",
+"asked": "3657ece402697c49804e40b4164c196447222fb6eb72b147f387f4fd4546d52e"
+},
+{
+"id": "1048k-6",
+"tokens": 1048576,
+"end": 1041265,
+"opening": 0,
+"files": 370,
+"questions": 18,
+"far": 17,
+"repeated": 0.02785,
+"a": "4c207a8b6b9645f8cb7d0970488676cdbdcb8f48fa68f4dea64af0a3afcd3434",
+"b": "4c207a8b6b9645f8cb7d0970488676cdbdcb8f48fa68f4dea64af0a3afcd3434",
+"asked": "5ed1567086c42c2b23ce44c17741c23affdc696be696a85e766134982597f553"
+},
+{
+"id": "300k-7",
+"tokens": 300000,
+"end": 291299,
+"opening": 0,
+"files": 95,
+"questions": 18,
+"far": 4,
+"repeated": 0.03766,
+"a": "00d2ac29a97d47b53b941b2764f3f5eb858f4e2d7268e1126d2dea7fcb1022ee",
+"b": "00d2ac29a97d47b53b941b2764f3f5eb858f4e2d7268e1126d2dea7fcb1022ee",
+"asked": "552ca6c8d62d633acd64d324cabcadec7a2f155a203248ba36b70b3931bdf5a3"
+},
+{
+"id": "600k-7",
+"tokens": 600000,
+"end": 590598,
+"opening": 0,
+"files": 185,
+"questions": 18,
+"far": 17,
+"repeated": 0.03443,
+"a": "67b3a544515fa7ad20fccdd1e66df06b158ca114cd12b9a15912b245e5894217",
+"b": "67b3a544515fa7ad20fccdd1e66df06b158ca114cd12b9a15912b245e5894217",
+"asked": "80178601e57f7ff98cc1e3b96ab40d0f7a520e5f9301748b6a902a61aa7a2338"
+},
+{
+"id": "1048k-7",
+"tokens": 1048576,
+"end": 1040859,
+"opening": 0,
+"files": 329,
+"questions": 18,
+"far": 17,
+"repeated": 0.02749,
+"a": "088e9c83314954b9fa22311a6ad8df939bfb45f5525b695ad1531cba571f9d0a",
+"b": "088e9c83314954b9fa22311a6ad8df939bfb45f5525b695ad1531cba571f9d0a",
+"asked": "4f689bc393646427113f1aa396c92e706bbfbc1ebdc63341159e56226fca3f36"
+},
+{
+"id": "300k-8",
+"tokens": 300000,
+"end": 291240,
+"opening": 0,
+"files": 87,
+"questions": 18,
+"far": 5,
+"repeated": 0.03779,
+"a": "e3ec743cc285b00a6993c44afa0bab5e060a5d126c18a2bc690f9846e62bc5ef",
+"b": "e3ec743cc285b00a6993c44afa0bab5e060a5d126c18a2bc690f9846e62bc5ef",
+"asked": "b0adcb62254bab83dda5f0c9a2f72b3a52565b81f54453be362b7004dec997a5"
+},
+{
+"id": "600k-8",
+"tokens": 600000,
+"end": 591102,
+"opening": 0,
+"files": 183,
+"questions": 18,
+"far": 17,
+"repeated": 0.03083,
+"a": "3c88f140e081e79339d360138e5c8dd6004d47fdcb1c6789b1818e8625d91968",
+"b": "3c88f140e081e79339d360138e5c8dd6004d47fdcb1c6789b1818e8625d91968",
+"asked": "2f8a9ee7ba3d0e8ae7e1b3b4da76d20665b75087e25b0b7f05227b5aa1e9835c"
+},
+{
+"id": "1048k-8",
+"tokens": 1048576,
+"end": 1040733,
+"opening": 0,
+"files": 276,
+"questions": 18,
+"far": 17,
+"repeated": 0.02826,
+"a": "4fb8c6da1867175c0a2e9c4fc7483c3c8201c55d47a4cf6fa25f4ada4a7cbe57",
+"b": "4fb8c6da1867175c0a2e9c4fc7483c3c8201c55d47a4cf6fa25f4ada4a7cbe57",
+"asked": "c27411a371cb139c375b738aa115aa458826079fc8c3f04e128e6a81cf43220d"
+},
+{
+"id": "300k-9",
+"tokens": 300000,
+"end": 291230,
+"opening": 0,
+"files": 88,
+"questions": 18,
+"far": 5,
+"repeated": 0.03406,
+"a": "e4551f091b9c26dad61836cc778b67f78e40b2544656dc6b2f5071854655a15c",
+"b": "e4551f091b9c26dad61836cc778b67f78e40b2544656dc6b2f5071854655a15c",
+"asked": "3d17e9dc0f8ba8ebbbe4cda8aac495cab23685515d8766538c6c1b2103729c5d"
+},
+{
+"id": "600k-9",
+"tokens": 600000,
+"end": 590320,
+"opening": 0,
+"files": 184,
+"questions": 18,
+"far": 17,
+"repeated": 0.03433,
+"a": "c38c77abb2cdd5cdaae0c338f64342fb3f9e403f16cb1153b101a9adcaf47a80",
+"b": "c38c77abb2cdd5cdaae0c338f64342fb3f9e403f16cb1153b101a9adcaf47a80",
+"asked": "447372f07995d708da766de823dffb5d6178cb751af30b8bc3f8ad7d71d21d2f"
+},
+{
+"id": "1048k-9",
+"tokens": 1048576,
+"end": 1041356,
+"opening": 0,
+"files": 312,
+"questions": 18,
+"far": 17,
+"repeated": 0.02652,
+"a": "c03d9f4bac04e4ef145649c08dd37ed3263b4ed7b726ec0ce901e43a8a9cec72",
+"b": "c03d9f4bac04e4ef145649c08dd37ed3263b4ed7b726ec0ce901e43a8a9cec72",
+"asked": "75f2e6c3a8f702653ff9dc45758d2a6631f33e69e9d69b3c2713d6cb1d9624b6"
+},
+{
+"id": "300k-10",
+"tokens": 300000,
+"end": 291116,
+"opening": 0,
+"files": 91,
+"questions": 18,
+"far": 5,
+"repeated": 0.02315,
+"a": "2a8718605fd9ba9fae643d7f72e441ee6d52550bcba1373cda005425cb0c5c74",
+"b": "2a8718605fd9ba9fae643d7f72e441ee6d52550bcba1373cda005425cb0c5c74",
+"asked": "798cd7e42edb00bf16a6fd3666d0d8c56e2fab94fd36a19aabd2eca3857c90f3"
+},
+{
+"id": "600k-10",
+"tokens": 600000,
+"end": 590434,
+"opening": 0,
+"files": 194,
+"questions": 18,
+"far": 17,
+"repeated": 0.02976,
+"a": "8190d332ee29a169a77689fe607116ee16af940290214cc17ed54eaf01abca25",
+"b": "8190d332ee29a169a77689fe607116ee16af940290214cc17ed54eaf01abca25",
+"asked": "e897032ede63f937da590b79a3a895ff0d72b3d9e43fb9596fdca153e7f8e150"
+},
+{
+"id": "1048k-10",
+"tokens": 1048576,
+"end": 1040701,
+"opening": 0,
+"files": 358,
+"questions": 18,
+"far": 17,
+"repeated": 0.02922,
+"a": "9d70c43a2ad74370ace345e9f5b38c744b0180483185c63eef22ecb023816c47",
+"b": "9d70c43a2ad74370ace345e9f5b38c744b0180483185c63eef22ecb023816c47",
+"asked": "71fb8ccbc5fa167c5184fa850bf08bcd55d04506bc473b5927518e88f7573cc5"
+},
+{
+"id": "300k-11",
+"tokens": 300000,
+"end": 291169,
+"opening": 0,
+"files": 86,
+"questions": 18,
+"far": 4,
+"repeated": 0.03586,
+"a": "c1158fac619e6642c70c1b80edd747c6e2d49b74260c17da6a72a507b1102303",
+"b": "c1158fac619e6642c70c1b80edd747c6e2d49b74260c17da6a72a507b1102303",
+"asked": "08245976e4a97006857fb53ff285fe36caf20498ac7b4ced8d648e388625a52b"
+},
+{
+"id": "600k-11",
+"tokens": 600000,
+"end": 590404,
+"opening": 0,
+"files": 160,
+"questions": 18,
+"far": 17,
+"repeated": 0.0336,
+"a": "7ab8b3a15fdb081977441bd86257439d5093fd5075ebffc276b16ec3dfa64cf1",
+"b": "7ab8b3a15fdb081977441bd86257439d5093fd5075ebffc276b16ec3dfa64cf1",
+"asked": "85a9a5a9a7ff2bcd8f53655114da179f55e68fc97a9d9e0b269f74950380491a"
+},
+{
+"id": "1048k-11",
+"tokens": 1048576,
+"end": 1040759,
+"opening": 0,
+"files": 335,
+"questions": 18,
+"far": 17,
+"repeated": 0.02799,
+"a": "b8bb09b8baf98a6acf01a216aadb1145c363d3be66286714c54771fa64c77066",
+"b": "b8bb09b8baf98a6acf01a216aadb1145c363d3be66286714c54771fa64c77066",
+"asked": "862924ed89989b95ccd4a98997c9e57b3d57fea8d3a3adfe28758f808ea4cfa8"
+},
+{
+"id": "300k-12",
+"tokens": 300000,
+"end": 291824,
+"opening": 0,
+"files": 83,
+"questions": 18,
+"far": 5,
+"repeated": 0.02888,
+"a": "80d5c948f51f65e4c0bbe6c1a068da3ad5ad5f71e62a9c89357204bb8d73779b",
+"b": "80d5c948f51f65e4c0bbe6c1a068da3ad5ad5f71e62a9c89357204bb8d73779b",
+"asked": "caafd10cad109f35dfe29aafa5b3c145d0f0b472ac4a772d305aad8f73ce1e35"
+},
+{
+"id": "600k-12",
+"tokens": 600000,
+"end": 590633,
+"opening": 0,
+"files": 177,
+"questions": 18,
+"far": 17,
+"repeated": 0.02889,
+"a": "629401074acd6fc834eccbf9ca71cfed47842d11d591346625b4429d6d4e0e75",
+"b": "629401074acd6fc834eccbf9ca71cfed47842d11d591346625b4429d6d4e0e75",
+"asked": "b33778b85e765378866e61e2feb8c6acf785cb7fb7ab3a94eb5391a3ea35947b"
+},
+{
+"id": "1048k-12",
+"tokens": 1048576,
+"end": 1040847,
+"opening": 0,
+"files": 309,
+"questions": 18,
+"far": 17,
+"repeated": 0.02528,
+"a": "792f4fed1016e1e84be054a80da985faa4d9263eaec592520a476eb7fe5be02e",
+"b": "792f4fed1016e1e84be054a80da985faa4d9263eaec592520a476eb7fe5be02e",
+"asked": "5cc79729694edbacff323c10664ffcc663e07a32a537b9ae4fb824a7eef983ef"
+},
+{
+"id": "300k-13",
+"tokens": 300000,
+"end": 291132,
+"opening": 0,
+"files": 102,
+"questions": 18,
+"far": 5,
+"repeated": 0.03144,
+"a": "e7250c5bd53c0e3e3a1b8a069262eb5748dba5e5d547aa519185a67236c8928b",
+"b": "e7250c5bd53c0e3e3a1b8a069262eb5748dba5e5d547aa519185a67236c8928b",
+"asked": "f7c84e1f654af743f9f6539acf96b9bce98bdbf6767ad3ad5e3f7169fe6058c6"
+},
+{
+"id": "600k-13",
+"tokens": 600000,
+"end": 590143,
+"opening": 0,
+"files": 189,
+"questions": 18,
+"far": 17,
+"repeated": 0.02734,
+"a": "4ed98843486804dd64b85e33a26d62bbee25305a22afda3bc8ee837e00ab0d0d",
+"b": "4ed98843486804dd64b85e33a26d62bbee25305a22afda3bc8ee837e00ab0d0d",
+"asked": "ec4228d21c29f31dd0c8a8e167ae55a63f81b0484a94f2b923a44eb04f39a06f"
+},
+{
+"id": "1048k-13",
+"tokens": 1048576,
+"end": 1041345,
+"opening": 0,
+"files": 328,
+"questions": 18,
+"far": 17,
+"repeated": 0.02793,
+"a": "acf2fc4c7ca534602355d968f0a265a26e7caa370bac56502963a5d9e0454349",
+"b": "acf2fc4c7ca534602355d968f0a265a26e7caa370bac56502963a5d9e0454349",
+"asked": "ffe08821cc519822c34af5cefd5bb5f110e98f33eb149ab849a803f35895bd67"
+},
+{
+"id": "300k-14",
+"tokens": 300000,
+"end": 291252,
+"opening": 0,
+"files": 89,
+"questions": 18,
+"far": 5,
+"repeated": 0.03909,
+"a": "aea1183d6b29eb1042cf50995d9d410753f230ae50c0ca2b7b7c52b9d72c67f0",
+"b": "aea1183d6b29eb1042cf50995d9d410753f230ae50c0ca2b7b7c52b9d72c67f0",
+"asked": "4653cd51cb98b539d7d90f67a8672fbdcc427dbf242c164d347d41d478deb3f8"
+},
+{
+"id": "600k-14",
+"tokens": 600000,
+"end": 590369,
+"opening": 0,
+"files": 160,
+"questions": 18,
+"far": 17,
+"repeated": 0.0316,
+"a": "cec93ece7bdd1d8668eb62426c28e3145535897d18e74c78958cc1e52e20ff1f",
+"b": "cec93ece7bdd1d8668eb62426c28e3145535897d18e74c78958cc1e52e20ff1f",
+"asked": "fa5147b55ce2aae58af2255809ff69afb2acfe1ab91ca21ebbc668d4a2c96dad"
+},
+{
+"id": "1048k-14",
+"tokens": 1048576,
+"end": 1041458,
+"opening": 0,
+"files": 326,
+"questions": 18,
+"far": 17,
+"repeated": 0.02913,
+"a": "34b9f5b738049fc625befaceae6c6ec80a0767a16d1bdffa334902269a547d83",
+"b": "34b9f5b738049fc625befaceae6c6ec80a0767a16d1bdffa334902269a547d83",
+"asked": "de2283775b6ed7b3f3095689eaa8b751ae832ae7f5ec5f253a957ee02c488e4e"
+},
+{
+"id": "300k-15",
+"tokens": 300000,
+"end": 291253,
+"opening": 0,
+"files": 91,
+"questions": 18,
+"far": 5,
+"repeated": 0.04197,
+"a": "23240dfdc87b90a5a381fcb4da751241d95b6c035f2fdee04074b234b7b0d9d5",
+"b": "23240dfdc87b90a5a381fcb4da751241d95b6c035f2fdee04074b234b7b0d9d5",
+"asked": "224e24b129642512de6abf70469d1c8a974f0800a13f60fc1e48632cfcef5cbd"
+},
+{
+"id": "600k-15",
+"tokens": 600000,
+"end": 590519,
+"opening": 0,
+"files": 172,
+"questions": 18,
+"far": 17,
+"repeated": 0.03156,
+"a": "bdb24ef580b1f9ad8788d6ef551dbb02a8ed7dc894428e13d60b9c17c66735fe",
+"b": "bdb24ef580b1f9ad8788d6ef551dbb02a8ed7dc894428e13d60b9c17c66735fe",
+"asked": "caea66e14a66496660af44e9c520e322c9d140cd0e4b61f216cd7bfd5428c37f"
+},
+{
+"id": "1048k-15",
+"tokens": 1048576,
+"end": 1040797,
+"opening": 0,
+"files": 328,
+"questions": 18,
+"far": 17,
+"repeated": 0.02949,
+"a": "73efe58beb42fd9af35e9fd41f4ddfecca898ffc54e823a4a1280f27757e5450",
+"b": "73efe58beb42fd9af35e9fd41f4ddfecca898ffc54e823a4a1280f27757e5450",
+"asked": "2bc83c8c3d9433b8172705566d35323c704514eb2315318f2e908aedcc434a92"
+},
+{
+"id": "300k-16",
+"tokens": 300000,
+"end": 292288,
+"opening": 0,
+"files": 89,
+"questions": 18,
+"far": 5,
+"repeated": 0.03125,
+"a": "495b80795c1b953a395af0f598964fa55e3e79cdef9c928c148d8c2343a0ed4f",
+"b": "495b80795c1b953a395af0f598964fa55e3e79cdef9c928c148d8c2343a0ed4f",
+"asked": "2a4b6e7ddb03b4cef763d241eb7eaf6302b91d18837112336674f160b0cf0771"
+},
+{
+"id": "600k-16",
+"tokens": 600000,
+"end": 590218,
+"opening": 0,
+"files": 194,
+"questions": 18,
+"far": 17,
+"repeated": 0.02818,
+"a": "6f0d1a13c818409737bcece4c389c960213fcf00e3c1cc00711225a420ba9c17",
+"b": "6f0d1a13c818409737bcece4c389c960213fcf00e3c1cc00711225a420ba9c17",
+"asked": "a274763a4df811285b1384254efc946fc5e2215ec194f68eb1e87f08a6c8bcda"
+},
+{
+"id": "1048k-16",
+"tokens": 1048576,
+"end": 1040993,
+"opening": 0,
+"files": 332,
+"questions": 18,
+"far": 17,
+"repeated": 0.02788,
+"a": "145a53886607df1905c4c24fb391846f5314df8808659711aebf1fd74164f120",
+"b": "145a53886607df1905c4c24fb391846f5314df8808659711aebf1fd74164f120",
+"asked": "8dd7fcd72146bd5e1e840282f5b95d9eddb93aa718fed63e8c3ade484b0e2e10"
+},
+{
+"id": "300k-17",
+"tokens": 300000,
+"end": 291277,
+"opening": 0,
+"files": 75,
+"questions": 18,
+"far": 5,
+"repeated": 0.0313,
+"a": "4cfdbb01881b1cc13cbdf91111861bef1a5a29ed5c2973edeb8ca87b35bcd2a9",
+"b": "4cfdbb01881b1cc13cbdf91111861bef1a5a29ed5c2973edeb8ca87b35bcd2a9",
+"asked": "3c3d1e2acaa4950eed9baacb48c1f27d4c0ec409e6ae44174bebdb82bedc24f7"
+},
+{
+"id": "600k-17",
+"tokens": 600000,
+"end": 591011,
+"opening": 0,
+"files": 182,
+"questions": 18,
+"far": 17,
+"repeated": 0.03413,
+"a": "9606f7c314c5f7026c80ee6eda81b3f6bc57bdab9554b77efe7d4abda9f031dc",
+"b": "9606f7c314c5f7026c80ee6eda81b3f6bc57bdab9554b77efe7d4abda9f031dc",
+"asked": "0ce4df3c2f8724d1b6df44d24c9088dedff467e15f0c71c210fbb70132c801c6"
+},
+{
+"id": "1048k-17",
+"tokens": 1048576,
+"end": 1040749,
+"opening": 0,
+"files": 307,
+"questions": 18,
+"far": 17,
+"repeated": 0.02753,
+"a": "c778287728d1944ae7e5cd0f9e4bdf8242b65d83f0a3ee04e43e46046e8e865c",
+"b": "c778287728d1944ae7e5cd0f9e4bdf8242b65d83f0a3ee04e43e46046e8e865c",
+"asked": "b27fe88a5462163af429b80a0272b64f2e538f6b827fc22aa11850c37b9e7437"
+},
+{
+"id": "300k-18",
+"tokens": 300000,
+"end": 291956,
+"opening": 0,
+"files": 79,
+"questions": 18,
+"far": 5,
+"repeated": 0.03828,
+"a": "1240a325d7e015d337bf726911ff5f01b37d99bd80523e50ff645d58c0890cd9",
+"b": "1240a325d7e015d337bf726911ff5f01b37d99bd80523e50ff645d58c0890cd9",
+"asked": "e7b51b3f0f6914f93ff538420ff66171dea53a1a9db9e4ba917d1d220cc4f3df"
+},
+{
+"id": "600k-18",
+"tokens": 600000,
+"end": 590532,
+"opening": 0,
+"files": 177,
+"questions": 18,
+"far": 17,
+"repeated": 0.02944,
+"a": "96e4bb77e5ee500e254e33a42ff37a4ff346a306abfa99c536a3c1031e97b8a0",
+"b": "96e4bb77e5ee500e254e33a42ff37a4ff346a306abfa99c536a3c1031e97b8a0",
+"asked": "92aa7791ff90e7aef549b611cb34d0db7d237065d43c0dfb02fd18e1326af49f"
+},
+{
+"id": "1048k-18",
+"tokens": 1048576,
+"end": 1041704,
+"opening": 0,
+"files": 328,
+"questions": 18,
+"far": 17,
+"repeated": 0.02419,
+"a": "28b2357250a69430010068cb3b6080e9128feb25fa36ab0d95f5ebef6a235cf7",
+"b": "28b2357250a69430010068cb3b6080e9128feb25fa36ab0d95f5ebef6a235cf7",
+"asked": "ce2612dbf4e7b156137838136ee4e63fc2e843882991ade7d4a75d3e8e6484b4"
+},
+{
+"id": "300k-19",
+"tokens": 300000,
+"end": 291783,
+"opening": 0,
+"files": 76,
+"questions": 18,
+"far": 5,
+"repeated": 0.02926,
+"a": "ea833d78c50e6d11200ce445baf05369611748034f7fe50e89059207bb2de619",
+"b": "ea833d78c50e6d11200ce445baf05369611748034f7fe50e89059207bb2de619",
+"asked": "6b92bf32d1899afd52800c45d798864f68b3302c858624cb57203093c961864c"
+},
+{
+"id": "600k-19",
+"tokens": 600000,
+"end": 590469,
+"opening": 0,
+"files": 195,
+"questions": 18,
+"far": 17,
+"repeated": 0.02862,
+"a": "80757e980f63f373ab072e55aa38715259f2e1fd8035b452dc9b6c3cb7ded7a0",
+"b": "80757e980f63f373ab072e55aa38715259f2e1fd8035b452dc9b6c3cb7ded7a0",
+"asked": "31ce611aa255eeb6dd3bb028269ae6b57b15dec41be327257892e76b9a91743a"
+},
+{
+"id": "1048k-19",
+"tokens": 1048576,
+"end": 1040780,
+"opening": 0,
+"files": 351,
+"questions": 18,
+"far": 17,
+"repeated": 0.02789,
+"a": "7f78834aa08e3212a8f55d0f7eba45333f29f5a9117a72f05e0e9d6503796914",
+"b": "7f78834aa08e3212a8f55d0f7eba45333f29f5a9117a72f05e0e9d6503796914",
+"asked": "b2b00ff79b6624dc3243d9e104fabb7223a5e5432ea05ff0078e3737414aceb5"
+},
+{
+"id": "300k-20",
+"tokens": 300000,
+"end": 291123,
+"opening": 0,
+"files": 93,
+"questions": 18,
+"far": 5,
+"repeated": 0.03657,
+"a": "3308023594412ba94d57861c73c18e02e0365f73e55f4bd360808d5db0431c62",
+"b": "3308023594412ba94d57861c73c18e02e0365f73e55f4bd360808d5db0431c62",
+"asked": "4d5c80039893d4858813abd2191a9f81e5ce697a85032251418044a03370bd3c"
+},
+{
+"id": "600k-20",
+"tokens": 600000,
+"end": 590234,
+"opening": 0,
+"files": 180,
+"questions": 18,
+"far": 17,
+"repeated": 0.03733,
+"a": "4e51f87d779fc64d72033679a6d3fd74f2df802d0d25d26547c9e723b046728f",
+"b": "4e51f87d779fc64d72033679a6d3fd74f2df802d0d25d26547c9e723b046728f",
+"asked": "6e0236ce190b05fd0089190aad63e01faf096b92c9db0535067722a370ef00f7"
+},
+{
+"id": "1048k-20",
+"tokens": 1048576,
+"end": 1041431,
+"opening": 0,
+"files": 353,
+"questions": 18,
+"far": 17,
+"repeated": 0.02794,
+"a": "306d59b65f07f89f1c87c7c0657d30ac9b00bec005fd8137193388eccfc48e67",
+"b": "306d59b65f07f89f1c87c7c0657d30ac9b00bec005fd8137193388eccfc48e67",
+"asked": "96a90769db28c958bc6a3c52a68d5fa7e4a6003627a09bd8e0bff1bb44a77c68"
+},
+{
+"id": "300k-21",
+"tokens": 300000,
+"end": 291125,
+"opening": 0,
+"files": 101,
+"questions": 18,
+"far": 4,
+"repeated": 0.03075,
+"a": "02c9dc37c8a98f7597fed500b3331df1c86a2bee784f701b4b59ca4a5151b82c",
+"b": "02c9dc37c8a98f7597fed500b3331df1c86a2bee784f701b4b59ca4a5151b82c",
+"asked": "96063af5910d303df60292aec6f719c128492c64e732ded9418eb99e7ce8af83"
+},
+{
+"id": "600k-21",
+"tokens": 600000,
+"end": 590390,
+"opening": 0,
+"files": 186,
+"questions": 18,
+"far": 17,
+"repeated": 0.02801,
+"a": "e5d61f2e542d70a545a6ce08dfc545a237509527b8442d8415af83fdf02fa6ed",
+"b": "e5d61f2e542d70a545a6ce08dfc545a237509527b8442d8415af83fdf02fa6ed",
+"asked": "9a7faef591b4c0f3175c70a6bc5d5f6501e6d0de4d4fff8e3e4b8c5ba830d9dc"
+},
+{
+"id": "1048k-21",
+"tokens": 1048576,
+"end": 1041262,
+"opening": 0,
+"files": 350,
+"questions": 18,
+"far": 17,
+"repeated": 0.02918,
+"a": "975e4c79cc9b1e437d293b3d3c5e114808ca46d085ef7a9923b83faaada150c3",
+"b": "975e4c79cc9b1e437d293b3d3c5e114808ca46d085ef7a9923b83faaada150c3",
+"asked": "b460a7dfb4aa3b997829514fb3804bb1a65a79ca725b5d00e2614c2d79c7b7e0"
+},
+{
+"id": "300k-22",
+"tokens": 300000,
+"end": 291224,
+"opening": 0,
+"files": 81,
+"questions": 18,
+"far": 5,
+"repeated": 0.0284,
+"a": "02efa2949df7610076f0cf7d2e65014b31b8e108d478fc672b063136e079ae0b",
+"b": "02efa2949df7610076f0cf7d2e65014b31b8e108d478fc672b063136e079ae0b",
+"asked": "1a2a9c6fdc0266aca853412522570f54e6ae092c7c8e984915bcfae267483f51"
+},
+{
+"id": "600k-22",
+"tokens": 600000,
+"end": 590220,
+"opening": 0,
+"files": 213,
+"questions": 18,
+"far": 17,
+"repeated": 0.03237,
+"a": "3825d096271ab224676896c24766236c893c41e3777fe7cdc161d13f3a7eaa9d",
+"b": "3825d096271ab224676896c24766236c893c41e3777fe7cdc161d13f3a7eaa9d",
+"asked": "cc7321642de2efedea6e9552fe7db6110207deec433be892b10471b77a110117"
+},
+{
+"id": "1048k-22",
+"tokens": 1048576,
+"end": 1041385,
+"opening": 0,
+"files": 320,
+"questions": 18,
+"far": 17,
+"repeated": 0.029,
+"a": "00cec7c04936383ffe703088616f434b8a7e1e71345959d75e889a6ecc493ce1",
+"b": "00cec7c04936383ffe703088616f434b8a7e1e71345959d75e889a6ecc493ce1",
+"asked": "9419a2dcce15dc6598a9f337bf3ff1ef122eff0b55f00efe7a756a7e25d2b1e0"
+},
+{
+"id": "300k-23",
+"tokens": 300000,
+"end": 292232,
+"opening": 0,
+"files": 87,
+"questions": 18,
+"far": 5,
+"repeated": 0.03873,
+"a": "e15c84cbd9a403554282bd81d035d3ffb3126cf8e9d0af8320ca1902cb1a968a",
+"b": "e15c84cbd9a403554282bd81d035d3ffb3126cf8e9d0af8320ca1902cb1a968a",
+"asked": "b483ec8d98bc9a3d48148dcf71e9a557b37b4d36d49e13c1c10b9638e2643464"
+},
+{
+"id": "600k-23",
+"tokens": 600000,
+"end": 591089,
+"opening": 0,
+"files": 164,
+"questions": 18,
+"far": 17,
+"repeated": 0.031,
+"a": "59cdbda7337ced3acadb973c6e328043c53c5a980d0cb2e66cc2cfaf2e0bb52a",
+"b": "59cdbda7337ced3acadb973c6e328043c53c5a980d0cb2e66cc2cfaf2e0bb52a",
+"asked": "75c556056ce4be5a0cae4d2fc706a4dcb2d29cc8959f9b64aefc2c8d7757530d"
+},
+{
+"id": "1048k-23",
+"tokens": 1048576,
+"end": 1041287,
+"opening": 0,
+"files": 324,
+"questions": 18,
+"far": 17,
+"repeated": 0.02679,
+"a": "47d01c0d81b73ec1096917f4c7db56c5ca935733289e2346f436a04908944d82",
+"b": "47d01c0d81b73ec1096917f4c7db56c5ca935733289e2346f436a04908944d82",
+"asked": "7e7e6de10c32db798e367057b431a3414c761514e0316fa3f1c0e765bfb6483b"
+},
+{
+"id": "300k-24",
+"tokens": 300000,
+"end": 291973,
+"opening": 0,
+"files": 90,
+"questions": 18,
+"far": 5,
+"repeated": 0.03517,
+"a": "7271adf59c4aceba825d937afebaa305907ed819517886428389b2ff54c4598f",
+"b": "7271adf59c4aceba825d937afebaa305907ed819517886428389b2ff54c4598f",
+"asked": "9e98a32a0146f0c8c78dacf32637fa75272a3276cb66aa5ff43e76a54e431333"
+},
+{
+"id": "600k-24",
+"tokens": 600000,
+"end": 590229,
+"opening": 0,
+"files": 192,
+"questions": 18,
+"far": 17,
+"repeated": 0.02817,
+"a": "84057b41a8e07d86ee5e386b0038c789abb994e462cb897b72f9a94219185f16",
+"b": "84057b41a8e07d86ee5e386b0038c789abb994e462cb897b72f9a94219185f16",
+"asked": "8100b10c8a369d1c8715107d360b90891d72a508e5ea84b802ca514cedb40f84"
+},
+{
+"id": "1048k-24",
+"tokens": 1048576,
+"end": 1040901,
+"opening": 0,
+"files": 293,
+"questions": 18,
+"far": 17,
+"repeated": 0.02948,
+"a": "086ed48cf3f06a4b005ecff54aa366591473e66a5ed16578fcf6c600ea692f59",
+"b": "086ed48cf3f06a4b005ecff54aa366591473e66a5ed16578fcf6c600ea692f59",
+"asked": "4c3a7743728f19fe68306862f70c907e9e3f74786c1d43327600458f1be52e25"
+},
+{
+"id": "300k-25",
+"tokens": 300000,
+"end": 292086,
+"opening": 0,
+"files": 95,
+"questions": 18,
+"far": 5,
+"repeated": 0.03937,
+"a": "a8f897807e009f4365a44d35c8e38266826877f425d5c9c63ecac7dd30a9a9d5",
+"b": "a8f897807e009f4365a44d35c8e38266826877f425d5c9c63ecac7dd30a9a9d5",
+"asked": "390d0ea567ef4d801e862227dffb5efc9a179d95c4bdfec5ce9852c285c9278f"
+},
+{
+"id": "600k-25",
+"tokens": 600000,
+"end": 590178,
+"opening": 0,
+"files": 178,
+"questions": 18,
+"far": 17,
+"repeated": 0.03491,
+"a": "f8f66a90f5cfd16ccda7ae6bb7ca2b2a23a118ce949373d1cfea4b4981118225",
+"b": "f8f66a90f5cfd16ccda7ae6bb7ca2b2a23a118ce949373d1cfea4b4981118225",
+"asked": "3dd587c7418ed2d16c8fd0c20b10b085afb26bab1c9f65db615bb01210632417"
+},
+{
+"id": "1048k-25",
+"tokens": 1048576,
+"end": 1040743,
+"opening": 0,
+"files": 318,
+"questions": 18,
+"far": 17,
+"repeated": 0.02719,
+"a": "3617e4397b1d755c7b79f7fb956a04be1d313b734c58a13b60767cbfb543bd0f",
+"b": "3617e4397b1d755c7b79f7fb956a04be1d313b734c58a13b60767cbfb543bd0f",
+"asked": "28b5117ed410235fb8c5dfca3f18f10f3f5ef7e7f7b09540939eaad3f37adbf3"
+},
+{
+"id": "300k-26",
+"tokens": 300000,
+"end": 291140,
+"opening": 0,
+"files": 85,
+"questions": 18,
+"far": 5,
+"repeated": 0.03196,
+"a": "4dabb981a67e8b953264bb44975a1cde55dd95c60796edbbbc5015537b428ec0",
+"b": "4dabb981a67e8b953264bb44975a1cde55dd95c60796edbbbc5015537b428ec0",
+"asked": "e041832c809a03ccc46dcb9533f639661a9b30fa2440cad08879e5de60d48dc2"
+},
+{
+"id": "600k-26",
+"tokens": 600000,
+"end": 590347,
+"opening": 0,
+"files": 170,
+"questions": 18,
+"far": 17,
+"repeated": 0.0271,
+"a": "17af9c31662bb41b69195d634b51746689e20d040309cac75298c04b5d7a46fa",
+"b": "17af9c31662bb41b69195d634b51746689e20d040309cac75298c04b5d7a46fa",
+"asked": "8ad904cf277f1c801faa10760ecaa69d8ed0d7043d0b78353f292ff0a6ad06e7"
+},
+{
+"id": "1048k-26",
+"tokens": 1048576,
+"end": 1040708,
+"opening": 0,
+"files": 326,
+"questions": 18,
+"far": 17,
+"repeated": 0.02893,
+"a": "3aa234493f504b7bccc80e42148ddfe906eef8c903fc1f52b24a2770f2548c0c",
+"b": "3aa234493f504b7bccc80e42148ddfe906eef8c903fc1f52b24a2770f2548c0c",
+"asked": "9fda25bd3acdfcda646859e76a4bf95d47e4e4001e5fd9c57c44d2755c34932c"
+},
+{
+"id": "300k-27",
+"tokens": 300000,
+"end": 291136,
+"opening": 0,
+"files": 104,
+"questions": 18,
+"far": 5,
+"repeated": 0.03498,
+"a": "b16c1bcbd7fe3595e123db4a079f2f07f4bff785c47cfff0dbbdace35b9208c8",
+"b": "b16c1bcbd7fe3595e123db4a079f2f07f4bff785c47cfff0dbbdace35b9208c8",
+"asked": "64cab4d5cb407280110e47f12957c49a86c177edff73a7c6e0761fabef0e75f7"
+},
+{
+"id": "600k-27",
+"tokens": 600000,
+"end": 590140,
+"opening": 0,
+"files": 187,
+"questions": 18,
+"far": 17,
+"repeated": 0.02667,
+"a": "7946c54db6f517e93f686bec1dbe06a8fde52f5ad4d09aa30e0068e1f97ae5ed",
+"b": "7946c54db6f517e93f686bec1dbe06a8fde52f5ad4d09aa30e0068e1f97ae5ed",
+"asked": "d9a9ce0123e5eb5467cdd008cf16923a9e4214572c9485c39346848030f3baa8"
+},
+{
+"id": "1048k-27",
+"tokens": 1048576,
+"end": 1040958,
+"opening": 0,
+"files": 328,
+"questions": 18,
+"far": 17,
+"repeated": 0.03161,
+"a": "bea83126715687ec70dd948657ecef3c0db3e1cc7bc4372820b56ba8c583e7f8",
+"b": "bea83126715687ec70dd948657ecef3c0db3e1cc7bc4372820b56ba8c583e7f8",
+"asked": "c9aed72a26f951ede91ce87fe89ad6f8b1fc3df1fdcbb8145e409339e7da1c35"
+},
+{
+"id": "300k-28",
+"tokens": 300000,
+"end": 291119,
+"opening": 0,
+"files": 102,
+"questions": 18,
+"far": 5,
+"repeated": 0.03076,
+"a": "b127c5f76d20bc18e5bc0a974723f9c234a1b71149942ba3ae543b2919ea5ab0",
+"b": "b127c5f76d20bc18e5bc0a974723f9c234a1b71149942ba3ae543b2919ea5ab0",
+"asked": "a3446d701524ce9bd79220c9cb7920c2a3a71cfc38e5bde7e3092a93fb8b3b33"
+},
+{
+"id": "600k-28",
+"tokens": 600000,
+"end": 590226,
+"opening": 0,
+"files": 168,
+"questions": 18,
+"far": 17,
+"repeated": 0.03011,
+"a": "9cb443a895bf0b258675b18f143a138d7ecd5cf43a5ae79bdc51f0bf7d1fdb14",
+"b": "9cb443a895bf0b258675b18f143a138d7ecd5cf43a5ae79bdc51f0bf7d1fdb14",
+"asked": "30306e9e19e168fce44b8aa11ff4a5e62c7177199d7b2b600279dbe61499ef19"
+},
+{
+"id": "1048k-28",
+"tokens": 1048576,
+"end": 1041411,
+"opening": 0,
+"files": 337,
+"questions": 18,
+"far": 17,
+"repeated": 0.02804,
+"a": "1fed10056340585c450e227698472fdebb3039a1f48afb602db26f5b57d7dad8",
+"b": "1fed10056340585c450e227698472fdebb3039a1f48afb602db26f5b57d7dad8",
+"asked": "8375574faa5133e0408c255d3cd34af772cdb2edd2e4347190a9586f739e9c0d"
+},
+{
+"id": "300k-29",
+"tokens": 300000,
+"end": 291856,
+"opening": 0,
+"files": 104,
+"questions": 18,
+"far": 5,
+"repeated": 0.03111,
+"a": "3432ea63b9c92400a0f297ce113621e224a8d738193b41e93e09a9573597174a",
+"b": "3432ea63b9c92400a0f297ce113621e224a8d738193b41e93e09a9573597174a",
+"asked": "57ef7e1d0e32d3a073893324241092c0b23c0cf034a1dc8a7491c95e8896ba34"
+},
+{
+"id": "600k-29",
+"tokens": 600000,
+"end": 590570,
+"opening": 0,
+"files": 196,
+"questions": 18,
+"far": 17,
+"repeated": 0.02819,
+"a": "ef5ee417554a4b8ecc3cc03fc6813f7122223d352621fd6e4dec5fea1683fca2",
+"b": "ef5ee417554a4b8ecc3cc03fc6813f7122223d352621fd6e4dec5fea1683fca2",
+"asked": "fc0a1e856886c5f85a8bceeb3105f4f249739facdca9c43480d376c8d414146e"
+},
+{
+"id": "1048k-29",
+"tokens": 1048576,
+"end": 1040742,
+"opening": 0,
+"files": 308,
+"questions": 18,
+"far": 17,
+"repeated": 0.03124,
+"a": "216ef330b219077364588908d4e3ae75bb9aedb34eab014f6e41d1d07ec21e8b",
+"b": "216ef330b219077364588908d4e3ae75bb9aedb34eab014f6e41d1d07ec21e8b",
+"asked": "e65158600ca08c185e1197743cf165335e9432c2762fc06c5c568df1b7bb0268"
+},
+{
+"id": "300k-30",
+"tokens": 300000,
+"end": 291292,
+"opening": 0,
+"files": 102,
+"questions": 18,
+"far": 5,
+"repeated": 0.03265,
+"a": "ff9ce3c82c02d8b94ef345385694682d7bf18fa3ff59785ec4130a78396f8b72",
+"b": "ff9ce3c82c02d8b94ef345385694682d7bf18fa3ff59785ec4130a78396f8b72",
+"asked": "05fc79d639f449f4ab120595fbc5be103eb76478af295548959d7a812b94a3f2"
+},
+{
+"id": "600k-30",
+"tokens": 600000,
+"end": 590196,
+"opening": 0,
+"files": 172,
+"questions": 18,
+"far": 17,
+"repeated": 0.03067,
+"a": "b66290cdee7f3a64ab80fd847e0a86a0b4931ff5de4e08380a5920f491dd408a",
+"b": "b66290cdee7f3a64ab80fd847e0a86a0b4931ff5de4e08380a5920f491dd408a",
+"asked": "b9ff9aa3ef98274a1763710d150082fae43334939896cd1e87d3d9952bd84933"
+},
+{
+"id": "1048k-30",
+"tokens": 1048576,
+"end": 1040726,
+"opening": 0,
+"files": 351,
+"questions": 18,
+"far": 17,
+"repeated": 0.02836,
+"a": "e9b8a0514d4220833c54f4fba49346bc7f19328c22ce909c54f6c27b1ba1c500",
+"b": "e9b8a0514d4220833c54f4fba49346bc7f19328c22ce909c54f6c27b1ba1c500",
+"asked": "36f458a5911126c32e3d82fdec8b31981ab5a5739b59836abbbb21fbfc07c4eb"
+},
+{
+"id": "300k-31",
+"tokens": 300000,
+"end": 291127,
+"opening": 0,
+"files": 95,
+"questions": 18,
+"far": 5,
+"repeated": 0.03664,
+"a": "ca079f976895ec1ed027eb06a43579aa2ea05fc71ee82a395800cb6ba3e1f217",
+"b": "ca079f976895ec1ed027eb06a43579aa2ea05fc71ee82a395800cb6ba3e1f217",
+"asked": "070f0cee1d5d1a301354bdf19d3ad31a68901e3905da053dd53b2a09ee2e7631"
+},
+{
+"id": "600k-31",
+"tokens": 600000,
+"end": 590962,
+"opening": 0,
+"files": 195,
+"questions": 18,
+"far": 17,
+"repeated": 0.03081,
+"a": "47b84ce1e3350f6f70317b88ee1c40a74a2a348d1aeb6ebabbf907587d65bf37",
+"b": "47b84ce1e3350f6f70317b88ee1c40a74a2a348d1aeb6ebabbf907587d65bf37",
+"asked": "ff7c3a85d5c18f4812c40b923dea17f673d6feb8ff72b301bbf4875d7eadf938"
+},
+{
+"id": "1048k-31",
+"tokens": 1048576,
+"end": 1040782,
+"opening": 0,
+"files": 344,
+"questions": 18,
+"far": 17,
+"repeated": 0.03081,
+"a": "2faa289ca3f0c3a7b428bd704da0e6a162f4999b388624a6ce473872ed4c1444",
+"b": "2faa289ca3f0c3a7b428bd704da0e6a162f4999b388624a6ce473872ed4c1444",
+"asked": "77e213c46c3a7b49c9e8a530d93043cabd323f54b274cd1d98b0c841923cdbf9"
+},
+{
+"id": "300k-32",
+"tokens": 300000,
+"end": 291216,
+"opening": 0,
+"files": 78,
+"questions": 18,
+"far": 5,
+"repeated": 0.03804,
+"a": "4c9cf45c9889d082edfedc441fa28a02fbd4f21a8d49e2e103ccc70038e90564",
+"b": "4c9cf45c9889d082edfedc441fa28a02fbd4f21a8d49e2e103ccc70038e90564",
+"asked": "b6a87e246ab9a5ccb5a21961fcf595bc1e12b83fe41e48eada1628d8e5ffcc85"
+},
+{
+"id": "600k-32",
+"tokens": 600000,
+"end": 590171,
+"opening": 0,
+"files": 187,
+"questions": 18,
+"far": 17,
+"repeated": 0.03167,
+"a": "cd0a8ecea6070d13e57003482ed3b284bc0d8035e91d4120e6b97f06bf693258",
+"b": "cd0a8ecea6070d13e57003482ed3b284bc0d8035e91d4120e6b97f06bf693258",
+"asked": "5a2fe7a10b320265272bcbb8cba6eca95054b8d2655fa72e1f00add2ab19bc64"
+},
+{
+"id": "1048k-32",
+"tokens": 1048576,
+"end": 1041239,
+"opening": 0,
+"files": 308,
+"questions": 18,
+"far": 17,
+"repeated": 0.03001,
+"a": "abdc6fa1d33dadc735ec3338df778f57f4074ed372775b5a10d9653ed42f68f7",
+"b": "abdc6fa1d33dadc735ec3338df778f57f4074ed372775b5a10d9653ed42f68f7",
+"asked": "eee14713667a17d3bb21c1c69a75550b0ae469af3738e3f51977e2b18ca8cd78"
+},
+{
+"id": "300k-33",
+"tokens": 300000,
+"end": 291148,
+"opening": 0,
+"files": 90,
+"questions": 18,
+"far": 5,
+"repeated": 0.0284,
+"a": "e961e7526dedb3fc990ef8d3849c3965ae110c50af17006eae83ae863db52d9a",
+"b": "e961e7526dedb3fc990ef8d3849c3965ae110c50af17006eae83ae863db52d9a",
+"asked": "6c37a151d485c8f929b41fc7ea56071dc20ed636ea895f7d4236375696cce099"
+},
+{
+"id": "600k-33",
+"tokens": 600000,
+"end": 590310,
+"opening": 0,
+"files": 173,
+"questions": 18,
+"far": 17,
+"repeated": 0.02982,
+"a": "d65d665dfc4814b2752ad58b7e5ce029463f4f74cbfb033291b9b890b7479632",
+"b": "d65d665dfc4814b2752ad58b7e5ce029463f4f74cbfb033291b9b890b7479632",
+"asked": "c819a9a07a99ed51a4a6afcb2fd64127349cef7bbd18e29ac376080da8691030"
+},
+{
+"id": "1048k-33",
+"tokens": 1048576,
+"end": 1040973,
+"opening": 0,
+"files": 330,
+"questions": 18,
+"far": 17,
+"repeated": 0.02761,
+"a": "231bcd1cde0d2520668ed635f61c9544216de0dc39ccee74c054a07799a9e59c",
+"b": "231bcd1cde0d2520668ed635f61c9544216de0dc39ccee74c054a07799a9e59c",
+"asked": "de6337cbffee3f2086e8f6f183939e363c293a19fbd7af59c62f9bf38605e55c"
+},
+{
+"id": "300k-34",
+"tokens": 300000,
+"end": 292244,
+"opening": 0,
+"files": 92,
+"questions": 18,
+"far": 5,
+"repeated": 0.0356,
+"a": "3f6133d4b256bb40e2a30b53acd87d406a6a720d152dc3bd8d941ca704835403",
+"b": "3f6133d4b256bb40e2a30b53acd87d406a6a720d152dc3bd8d941ca704835403",
+"asked": "34b0b82421ab8df7dfadd67a2be2f7e7fe49d0f0537c70f3e2510d610d79fc3f"
+},
+{
+"id": "600k-34",
+"tokens": 600000,
+"end": 590527,
+"opening": 0,
+"files": 152,
+"questions": 18,
+"far": 17,
+"repeated": 0.02747,
+"a": "c0c2475db2cebb7bf7e70d80540717daff048cefdc61ed4ff6de193143fa33a0",
+"b": "c0c2475db2cebb7bf7e70d80540717daff048cefdc61ed4ff6de193143fa33a0",
+"asked": "663d96f8c47e17919b1f56fa9fa6271c5bc1066a2e92c32007f1f568cb3a20ae"
+},
+{
+"id": "1048k-34",
+"tokens": 1048576,
+"end": 1040757,
+"opening": 0,
+"files": 309,
+"questions": 18,
+"far": 17,
+"repeated": 0.02866,
+"a": "83b13f2131fa08dbc460ad325997d41485181fa72c30332cda966aa13b671dde",
+"b": "83b13f2131fa08dbc460ad325997d41485181fa72c30332cda966aa13b671dde",
+"asked": "defd2ec16ccdae58898a08784cb594be405f0ae7824bc7b70200c8a0f8b99ac8"
+},
+{
+"id": "300k-35",
+"tokens": 300000,
+"end": 291225,
+"opening": 0,
+"files": 89,
+"questions": 18,
+"far": 5,
+"repeated": 0.02942,
+"a": "57e52a4c72b8442fb22d2f0326191aa93201e542e0b2ea8fc93c6eba950ab824",
+"b": "57e52a4c72b8442fb22d2f0326191aa93201e542e0b2ea8fc93c6eba950ab824",
+"asked": "fa77854a50ee3561bf0937dcc90faa0bcbf622843a84415d0f7791788fff241c"
+},
+{
+"id": "600k-35",
+"tokens": 600000,
+"end": 590395,
+"opening": 0,
+"files": 182,
+"questions": 18,
+"far": 17,
+"repeated": 0.03094,
+"a": "e7deee956204002882444953827b53dd49ff2b93961db4e41f6dd7757da5b5b8",
+"b": "e7deee956204002882444953827b53dd49ff2b93961db4e41f6dd7757da5b5b8",
+"asked": "ccdaf179f5e392c9d4c39c28bf5858b1a6d5bc69a4faf873a639a34f34f5c56c"
+},
+{
+"id": "1048k-35",
+"tokens": 1048576,
+"end": 1040982,
+"opening": 0,
+"files": 341,
+"questions": 18,
+"far": 17,
+"repeated": 0.02717,
+"a": "411bf33ca1b253e45fa85ce7a3ac797d7b78299ff11cc793ffdc47b0011eb153",
+"b": "411bf33ca1b253e45fa85ce7a3ac797d7b78299ff11cc793ffdc47b0011eb153",
+"asked": "40c0040dd00bf9a90501cab8ab09372c4fd5dde1f853fd0f9202eafdc38ed16b"
+},
+{
+"id": "300k-36",
+"tokens": 300000,
+"end": 291161,
+"opening": 0,
+"files": 90,
+"questions": 18,
+"far": 5,
+"repeated": 0.0372,
+"a": "2e1a2c84c32cc243b3d75527e603b2e81c1aa92deaf7eb46f6b076884a0dd15d",
+"b": "2e1a2c84c32cc243b3d75527e603b2e81c1aa92deaf7eb46f6b076884a0dd15d",
+"asked": "35fb7475cdf73ce662c6fd9f39aa5738aeed15edffb03066cfe49dd9615f5b41"
+},
+{
+"id": "600k-36",
+"tokens": 600000,
+"end": 590265,
+"opening": 0,
+"files": 185,
+"questions": 18,
+"far": 17,
+"repeated": 0.03043,
+"a": "b9923ab01a081e7e4ee507307b8e3db93afeca4cc2752cbcf9ae471449daff5e",
+"b": "b9923ab01a081e7e4ee507307b8e3db93afeca4cc2752cbcf9ae471449daff5e",
+"asked": "2ffc67af7b26aaa5c410dbcff51500d1df77d93ee396545979d549a1c74e84c0"
+},
+{
+"id": "1048k-36",
+"tokens": 1048576,
+"end": 1040834,
+"opening": 0,
+"files": 334,
+"questions": 18,
+"far": 17,
+"repeated": 0.02733,
+"a": "121faeb8b7eb811d307c8c7a0f216a175b9c80eedb658dab1a2d59673fc0e3be",
+"b": "121faeb8b7eb811d307c8c7a0f216a175b9c80eedb658dab1a2d59673fc0e3be",
+"asked": "b6abb98cc0440e856586d2123fb32c50dc4473746d4ae9c195b65eab56b6a8fe"
+},
+{
+"id": "300k-37",
+"tokens": 300000,
+"end": 291174,
+"opening": 0,
+"files": 86,
+"questions": 18,
+"far": 5,
+"repeated": 0.03617,
+"a": "c8e27c93e0a089282680d33e58bafb45cfe297d33bd82b2d095e51c1095ccbce",
+"b": "c8e27c93e0a089282680d33e58bafb45cfe297d33bd82b2d095e51c1095ccbce",
+"asked": "f46b441606b792ed1b90581f935105d4d89b218481e9bbe4b748860adc18c01e"
+},
+{
+"id": "600k-37",
+"tokens": 600000,
+"end": 590375,
+"opening": 0,
+"files": 170,
+"questions": 18,
+"far": 17,
+"repeated": 0.03216,
+"a": "09601b31b1c3e99339cc923a0916fb22b51e091db3daba0cdc32d59d310326e6",
+"b": "09601b31b1c3e99339cc923a0916fb22b51e091db3daba0cdc32d59d310326e6",
+"asked": "9d29dd18864ca2afcccb95d11ef3ccd569214c6247cbbe083a1e460c36256a75"
+},
+{
+"id": "1048k-37",
+"tokens": 1048576,
+"end": 1040705,
+"opening": 0,
+"files": 326,
+"questions": 18,
+"far": 17,
+"repeated": 0.02608,
+"a": "ee653e6a78e78a6ba1d0d789073a617535f020cba28847200bc61dbc870e22e3",
+"b": "ee653e6a78e78a6ba1d0d789073a617535f020cba28847200bc61dbc870e22e3",
+"asked": "3e6d5e8587b39df7c6e80e7c74748a465569576f52ebbece0a8c6aa71f6d2a9b"
+},
+{
+"id": "300k-38",
+"tokens": 300000,
+"end": 291212,
+"opening": 0,
+"files": 77,
+"questions": 18,
+"far": 5,
+"repeated": 0.03823,
+"a": "600c2f9dab0f6644ce42eda33be2119be4c0383d416dae6687d0e5bd97f18658",
+"b": "600c2f9dab0f6644ce42eda33be2119be4c0383d416dae6687d0e5bd97f18658",
+"asked": "b5a80dbfb09c8ff03b350f1dbd0a7fd20be14ffb1a171330c0685f9f8201b750"
+},
+{
+"id": "600k-38",
+"tokens": 600000,
+"end": 590846,
+"opening": 0,
+"files": 196,
+"questions": 18,
+"far": 17,
+"repeated": 0.02901,
+"a": "7f264449723dceae0953ddd71fe23f904049c44224f4b9952c81497d32dd60a6",
+"b": "7f264449723dceae0953ddd71fe23f904049c44224f4b9952c81497d32dd60a6",
+"asked": "feb70a4ee7b5c6b709cba2076a1f4c265c06d5d7d52da3a7589ec549ee9b1f6a"
+},
+{
+"id": "1048k-38",
+"tokens": 1048576,
+"end": 1040752,
+"opening": 0,
+"files": 321,
+"questions": 18,
+"far": 17,
+"repeated": 0.03037,
+"a": "5955d0ae729c4e0e63537f87ce821a6f50648366b86dfe945eeaee22075b6b81",
+"b": "5955d0ae729c4e0e63537f87ce821a6f50648366b86dfe945eeaee22075b6b81",
+"asked": "880f213863743c383dd4541f66b9500ce11dce0a4577220946c1674fb549658f"
+},
+{
+"id": "300k-39",
+"tokens": 300000,
+"end": 291199,
+"opening": 0,
+"files": 89,
+"questions": 18,
+"far": 5,
+"repeated": 0.03136,
+"a": "213e6e150e91336a42d98c8339d8fcbe953196f89ba56147fcd2b2006ec6225d",
+"b": "213e6e150e91336a42d98c8339d8fcbe953196f89ba56147fcd2b2006ec6225d",
+"asked": "bbcc3b97c408ea3cd3d62bbb23f35113b5f5203288fd033e0123f1638cdfaba6"
+},
+{
+"id": "600k-39",
+"tokens": 600000,
+"end": 590189,
+"opening": 0,
+"files": 165,
+"questions": 18,
+"far": 17,
+"repeated": 0.02898,
+"a": "8600794546621de3e680b3c77033985899da09a6e2a712be2067cc0b3b13c9fd",
+"b": "8600794546621de3e680b3c77033985899da09a6e2a712be2067cc0b3b13c9fd",
+"asked": "91fd0d44b214225611f7f81b7ff7e2040f0497c0c711afb398d9031e957cc98a"
+},
+{
+"id": "1048k-39",
+"tokens": 1048576,
+"end": 1041007,
+"opening": 0,
+"files": 316,
+"questions": 18,
+"far": 17,
+"repeated": 0.02742,
+"a": "fc0dd31d7615dcb0e2af9cbb36d934f3986b93600401c57169ecbe860b8aa013",
+"b": "fc0dd31d7615dcb0e2af9cbb36d934f3986b93600401c57169ecbe860b8aa013",
+"asked": "be888dee82392c4bb637d6743c788d590aa118727b8a4126a022815a47e1acd6"
+},
+{
+"id": "300k-40",
+"tokens": 300000,
+"end": 291914,
+"opening": 0,
+"files": 88,
+"questions": 18,
+"far": 5,
+"repeated": 0.02915,
+"a": "c23e9af793a0574f897cda1c7c18228c6bbd019e4faa100674a5065525922c97",
+"b": "c23e9af793a0574f897cda1c7c18228c6bbd019e4faa100674a5065525922c97",
+"asked": "9a26e52b93c2072126c59dd080941fb0feb571600c93da12b4b24aea4cbcb7c4"
+},
+{
+"id": "600k-40",
+"tokens": 600000,
+"end": 590518,
+"opening": 0,
+"files": 168,
+"questions": 18,
+"far": 17,
+"repeated": 0.03085,
+"a": "adc26c8a28f715a7f3ec4698475d62b188ac5f311a76c9d12de4d59d782f9521",
+"b": "adc26c8a28f715a7f3ec4698475d62b188ac5f311a76c9d12de4d59d782f9521",
+"asked": "94cd7eaacbcc60cb1d7fcc5c38ac3334d63c61fe3efc6386c88cfd5669f3ffb0"
+},
+{
+"id": "1048k-40",
+"tokens": 1048576,
+"end": 1040689,
+"opening": 0,
+"files": 337,
+"questions": 18,
+"far": 17,
+"repeated": 0.02991,
+"a": "a50a3b5c483750f9143d41ccc8310f1f4f86cd1d9c919a31d5208ae5e3b075e9",
+"b": "a50a3b5c483750f9143d41ccc8310f1f4f86cd1d9c919a31d5208ae5e3b075e9",
+"asked": "8ee62831262c1642c9aaad5314a16aa1091e9e6c515962cc46b4aa7a5826f4d2"
+}
+]
+}

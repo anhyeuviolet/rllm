@@ -23,14 +23,16 @@ rllm-cuda = { path = "crates/rllm-cuda" }
 rllm-checkpoint = { path = "crates/rllm-checkpoint" }
 rllm-runtime = { path = "crates/rllm-runtime" }
 rllm-text = { path = "crates/rllm-text" }
+# The bindings are always those of CUDA 13.0, whatever toolkit is installed. On Linux they look for the libraries of 13.x and
+# 12.x. Taken from the toolkit, they would be too new for cudarc 0.19 on a machine without one, or with 13.2 and newer:
+# `CudaContext::new_non_primary` is missing there.
 cudarc = { version = "0.19", default-features = false, features = [
     "std",
     "driver",
     "nvrtc",
     "cublaslt",
     "dynamic-loading",
-    "cuda-version-from-build-system",
-    "fallback-latest",
+    "cuda-13000",
 ] }
 
 # The tests of the server decode the largest images that it takes. Not optimized, one takes longer than a

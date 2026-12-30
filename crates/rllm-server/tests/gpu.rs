@@ -1375,9 +1375,8 @@ assert delta.get(soak.passed("cancelled"), 0) + delta.get(("rllm:front_prompts_t
             return;
         }
 
-        let root = env::current_dir()
-            .unwrap()
-            .join(format!("judges-{}", std::process::id()));
+        let root =
+            Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("judges-{}", std::process::id()));
         fs::create_dir(&root).unwrap();
         let made = python()
             .args(["poke.py", "prompts"])

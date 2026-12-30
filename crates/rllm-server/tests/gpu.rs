@@ -1267,7 +1267,11 @@ mod revive {
     }
 
     fn python() -> Command {
-        let mut cmd = clean(Command::new("python"));
+        let mut cmd = clean(Command::new(if cfg!(windows) {
+            "python"
+        } else {
+            "python3"
+        }));
         cmd.current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/target/ref"))
             .env("RLLM_SIZE", "dry")
             .env("NO_PROXY", "127.0.0.1")

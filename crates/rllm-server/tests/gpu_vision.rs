@@ -2,7 +2,7 @@
 //! is not the same when turned, `text` of the vision kit (500 x 700 pixels, 16 x 22 tokens), goes
 //! through the server as a file, and the engine gets the vectors of the reference, row for row.
 //! Needs the card and the kit: `RLLM_VISION_WEIGHTS`, `RLLM_VISION_CONFIG` and `RLLM_VISION_REF`
-//! name them, or `RLLM_VISION_KIT` holds `visual.safetensors`, `src/config.json` and `ref/card`.
+//! name them, or `RLLM_VISION_KIT` holds `visual.safetensors`, `config.json` and `ref/card`.
 //! Ignored by default.
 #[allow(dead_code)]
 mod common;
@@ -143,7 +143,7 @@ fn gpu_the_engine_gets_the_vectors_of_the_reference_row_for_row() {
     let want = words(out);
 
     let weights = kit("RLLM_VISION_WEIGHTS", "visual.safetensors");
-    let config = kit("RLLM_VISION_CONFIG", "src/config.json");
+    let config = kit("RLLM_VISION_CONFIG", "config.json");
     let seen: Seen = Arc::default();
     let kept = seen.clone();
     let setup = Setup {
@@ -272,7 +272,7 @@ fn keep_in_pool(ctx: &Arc<cudarc::driver::CudaContext>, mut bytes: u64) {
 fn gpu_the_card_has_its_memory_back_when_the_encoder_goes() {
     let place = Place {
         weights: kit("RLLM_VISION_WEIGHTS", "visual.safetensors"),
-        config: kit("RLLM_VISION_CONFIG", "src/config.json"),
+        config: kit("RLLM_VISION_CONFIG", "config.json"),
         ordinal: 0,
     };
     let held = cudarc::driver::CudaContext::new(0).unwrap();

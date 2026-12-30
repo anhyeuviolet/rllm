@@ -1,7 +1,7 @@
 //! Kept prefixes and a strip that dies, with images, through the server, with the real image
 //! encoder and the real `Model` with made-up weights, on the one card of this machine: the strip
 //! runs on a context of its own there, as in `gpu.rs`, and the encoder beside it. The encoder needs
-//! the vision kit, whose folder `RLLM_VISION_KIT` names. `--features testing`: the strip dies by
+//! the vision kit, named as in `gpu_vision.rs`. `--features testing`: the strip dies by
 //! the header `x-rllm-poke`, which no other build reads.
 #[allow(dead_code)]
 mod common;
@@ -68,9 +68,18 @@ fn vocabulary() -> Arc<Tokenizer> {
     TOKENIZER.get_or_init(load).clone()
 }
 
-fn kit(name: &str) -> PathBuf {
-    let kit = std::env::var_os("RLLM_VISION_KIT").expect("set RLLM_VISION_KIT");
-    PathBuf::from(kit).join(name)
+/// `name` from the environment, or `default` below the kit.
+fn kit(name: &str, default: &str) -> PathBuf {
+    let path = std::env::var_os(name).map_or_else(
+        || {
+            let kit = std::env::var_os("RLLM_VISION_KIT").expect("set RLLM_VISION_KIT");
+            PathBuf::from(kit).join(default)
+        },
+        PathBuf::from,
+    );
+    // The server would come up without its encoder, and the test wait for it to the end.
+    assert!(path.is_file(), "there is no {}", path.display());
+    path
 }
 
 /// Two sessions, a strip of ten layers that comes back 2 s after it died, the encoder beside it while
@@ -92,8 +101,8 @@ fn serve() -> Server {
         drain: Duration::from_secs(60),
         patience: Duration::from_secs(600),
         real_encoder: Some(Place {
-            weights: kit("visual.safetensors"),
-            config: kit("src/config.json"),
+            weights: kit("RLLM_VISION_WEIGHTS", "visual.safetensors"),
+            config: kit("RLLM_VISION_CONFIG", "config.json"),
             ordinal: 0,
         }),
         image_gate: Gate::Front,

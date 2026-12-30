@@ -1,7 +1,7 @@
 //! Tests of the encoder. Those named `gpu_` need a card, the weights and the answers of
 //! `vision.py make`, and are ignored by default: `RLLM_VISION_WEIGHTS`, `RLLM_VISION_CONFIG` and
 //! `RLLM_VISION_REF` name them, or `RLLM_VISION_KIT`
-//! holds `visual.safetensors`, `src/config.json` and `ref/card`.
+//! holds `visual.safetensors`, `config.json` and `ref/card`.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -74,7 +74,7 @@ fn encoder(
     limits.rows = rows;
     limits.queries = queries.unwrap_or(limits.queries);
     let weights = kit("RLLM_VISION_WEIGHTS", "visual.safetensors");
-    let config = kit("RLLM_VISION_CONFIG", "src/config.json");
+    let config = kit("RLLM_VISION_CONFIG", "config.json");
     Encoder::load(stream.clone(), &weights, &config, limits, false).unwrap()
 }
 

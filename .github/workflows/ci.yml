@@ -51,9 +51,13 @@ jobs:
       - run: cargo check --locked --workspace
 
   tools:
-    name: Tests of the tools
+    name: Tests of ${{ matrix.of }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        of: [tools/kv_quality, tools/target, tools/api tools/capture tools/image_quality]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -64,6 +68,8 @@ jobs:
       - run: pip install numpy pillow
       # Each file on its own, several at once: most of the time is spent waiting. A file that fails is named with its output.
       - name: Run them
+        env:
+          OF: ${{ matrix.of }}
         run: |
           one() {
             log=$(mktemp)
@@ -74,7 +80,7 @@ jobs:
             fi
           }
           export -f one
-          git ls-files 'tools/**/test_*.py' tools/capture/selftest.py | xargs -P 8 -I{} bash -c 'one {}'
+          git ls-files -- $OF | grep -E '/(test_[^/]*|selftest)\.py$' | xargs -P 8 -I{} bash -c 'one {}'
 
   image:
     name: The service image, with a stand-in for CUDA

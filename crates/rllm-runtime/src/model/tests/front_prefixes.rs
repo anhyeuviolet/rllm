@@ -345,6 +345,9 @@ fn gpu_a_prompt_whose_front_fails_ends_on_one_card() -> Result<()> {
             ("order.middle", Poke::OrderFailsAfter(1), 2),
         ];
         for (name, poke, piped) in cases {
+            // The dead front of the case before goes first: a card of 16 GB does not hold two bands
+            // beside the model.
+            drop(model.detach_front());
             let mut front = files.front_at(&FP8, 8, None, AROUND)?;
             front.poke(Some(poke));
             model.attach_front(front)?;

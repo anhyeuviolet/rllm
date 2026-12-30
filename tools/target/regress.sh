@@ -62,8 +62,8 @@ gpu=(docker run --rm --init --network none "${label[@]}" --gpus "device=$peer" -
 echo "R1 on $name"
 # A kernel that waits for ever would hold the card and this script. Docker's client may go while its
 # container stays, so the container is killed by its ID. The tests run in every KV format, which takes
-# about 46 minutes on an RTX 5070 Ti. Not measured on the main card yet.
-limit=${RLLM_R1_TIMEOUT:-3600}
+# about 2 h 30 min on an RTX PRO 5000. On an RTX 5070 Ti 100 minutes were too few.
+limit=${RLLM_R1_TIMEOUT:-14400}
 # The tests of images read the vision kit: the weights of the encoder and the reference of vision.py.
 kit=${RLLM_VISION_KIT:-$HOME/rllm/vision-kit}
 for f in visual.safetensors config.json ref/card/images.json ref/cpu/positions.safetensors; do
@@ -73,8 +73,8 @@ done
 long=${RLLM_LONG_REFERENCE:-$HOME/rllm/long-ref/1m-attention.safetensors}
 [[ -s $long ]] || { echo "R1 needs $long (tools/target/ref/long_attention.py)" >&2; exit 1; }
 rc=0
-# The tests of kept prefixes hash and copy gigabytes on the host, which takes a debug build the
-# whole limit. They run after the others, in a release build.
+# The tests of kept prefixes hash and copy gigabytes on the host, which is slow in a debug build.
+# They run after the others, in a release build.
 timeout --foreground -k 30 "$limit" "${gpu[@]}" --cidfile "$out/r1.cid" \
     -v rllm-target:/target -v rllm-cargo-registry:/opt/cargo/registry \
     -v "$kit:/kit:ro" -e RLLM_VISION_KIT=/kit -e RLLM_VISION_CONFIG=/kit/config.json \

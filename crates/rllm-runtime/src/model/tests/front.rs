@@ -596,12 +596,14 @@ fn gpu_a_front_that_fails_or_hangs_leaves_one_card() -> Result<()> {
     assert_eq!((piped, &got), (0, &want), "one card after a failed front");
     println!("ONE CARD OK after a failed front {got:?}");
 
+    // The failed front goes first, and its band with it: a card of 16 GB does not hold two beside
+    // the model.
+    drop(model.detach_front());
     let (release, hold) = mpsc::channel();
     let (gone, band_gone) = mpsc::channel();
     let mut front = files.front(&FP8, 8, Some(gone))?;
     front.set_timeout(DEADLINE);
     front.poke(Some(Poke::NeverAnswer(hold)));
-    // The failed front goes here, and its band with it.
     model.attach_front(front)?;
     let started = Instant::now();
     let (got, piped) = answer(&mut model, &prompt, PIPED)?;

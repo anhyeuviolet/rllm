@@ -54,8 +54,8 @@ Generation speeds after the three long prompts, and most other single-session ag
 
 ## Where rllm loses, and why
 
-- **Prompt reading order.** `rllm` finishes reading one prompt before starting the next. The first session gets its first token early and then generates slowly while the other prompts are being read, which lowers its average speed. All sessions still finish sooner in the long-prompt cases. This is a choice, not a bug.
-- **A short prompt behind a long one.** With the default `--read-order short`, a prompt already being read is not interrupted. A 3K-token prompt sent while a 220K-token prompt was being read received its first token after 11.76 s, compared to 1.27 s with vLLM. `--read-order between` reads the short prompt between two chunks of the long one; these runs did not use it.
+- **Prompt reading order.** `rllm` finishes reading one prompt before starting the next, unless that one is much shorter. The first session gets its first token early and then generates slowly while the other prompts are being read, which lowers its average speed. All sessions still finish sooner in the long-prompt cases. This is a choice, not a bug.
+- **A short prompt behind a long one.** These runs used `--read-order short`, the default at the time, which does not interrupt a prompt already being read. A 3K-token prompt sent while a 220K-token prompt was being read received its first token after 11.76 s, compared to 1.27 s with vLLM. The default is now `between`, which reads the short prompt between two chunks of the long one.
 - **Rounds of many rows.** With four coding agents, a round has 13 to 16 rows, and those rounds take longer than they should. In a later run with 24 rounds per case, once all prompts were read, each session generated 123 tok/s against 134 with vLLM (16K prompts) and 129 against 141 (64K), or about 0.7 s more per 1,000 tokens. This is open, and we do not know how other cards behave.
 
 ## Memory

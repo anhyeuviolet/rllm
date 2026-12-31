@@ -86,7 +86,7 @@ rllm_flags=(--listen 127.0.0.1:8082 --gpu "$card" "${rllm_more[@]}")
 arrival_flags=("${rllm_flags[@]}" --read-order arrival)
 other_flags=("${rllm_flags[@]}")
 if [[ -z $own_order ]]; then
-    rllm_flags+=(--read-order short)
+    rllm_flags+=(--read-order between)
     other_flags+=(--read-order short)
 fi
 ours() { [[ $1 == rllm || $1 == arrival || $1 == other ]]; }

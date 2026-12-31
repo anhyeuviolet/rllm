@@ -531,9 +531,10 @@ class Script(unittest.TestCase):
         self.assertEqual(["/opt/rllm/rllm-server" in x for x in served], [False, True, False, False, True, False])
         self.assertIn("rllm against other (information, not judged)", text)
         # What each reads next is on its command line and in its rows. An order of the user's own stands alone.
-        for engine in ("rllm", "other"):
-            self.assertRegex(text, rf'VERSUS RAN {engine}: .*"--read-order", "short"')
-        self.assertEqual([x.count("--read-order short") for x in served], [1, 1, 0, 0, 1, 1])
+        for engine, name in (("rllm", "between"), ("other", "short")):
+            self.assertRegex(text, rf'VERSUS RAN {engine}: .*"--read-order", "{name}"')
+        self.assertEqual([re.findall("--read-order ([a-z]+)", x) for x in served],
+                         [["between"], ["short"], [], [], ["short"], ["between"]])
         (self.dir / "stub/docker.log").unlink()
         code, text = self.versus(RLLM_ORDER="rllm other vllm arrival", RLLM_OTHER_IMAGE="tiny-rllm:before", RLLM_SIZE="dry",
                                  RLLM_SERVER_FLAGS="--read-order between --mtp")

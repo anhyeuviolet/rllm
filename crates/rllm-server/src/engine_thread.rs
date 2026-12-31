@@ -1219,7 +1219,7 @@ mod tests {
             tokenizer: tokenizer(),
             end: vec![],
             queue: 1,
-            order: ReadOrder::Short,
+            order: ReadOrder::Between,
             timeout: None,
             stall: TEND,
             accept: TEND,

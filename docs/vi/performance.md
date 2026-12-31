@@ -54,8 +54,8 @@ Tốc độ sinh token sau ba prompt dài và phần lớn các kịch bản age
 
 ## Những chỗ rllm thua và lý do
 
-- **Thứ tự đọc prompt.** `rllm` đọc xong một prompt rồi mới bắt đầu prompt kế tiếp. Phiên đầu tiên nhận token đầu sớm nhưng sau đó sinh chậm trong lúc các prompt khác đang được đọc, kéo tốc độ trung bình của nó xuống. Dù vậy, ở các kịch bản prompt dài, toàn bộ các phiên vẫn xong sớm hơn. Đây là lựa chọn thiết kế, không phải lỗi.
-- **Prompt ngắn đứng sau prompt dài.** Với mặc định `--read-order short`, một prompt đang đọc dở sẽ không bị ngắt ngang. Một prompt 3K token gửi vào lúc prompt 220K token đang đọc phải chờ 11,76 s mới có token đầu tiên, so với 1,27 s của vLLM. `--read-order between` đọc prompt ngắn vào giữa hai khối của prompt dài; các lượt đo này không dùng nó.
+- **Thứ tự đọc prompt.** `rllm` đọc xong một prompt rồi mới bắt đầu prompt kế tiếp, trừ khi prompt kế tiếp ngắn hơn nhiều. Phiên đầu tiên nhận token đầu sớm nhưng sau đó sinh chậm trong lúc các prompt khác đang được đọc, kéo tốc độ trung bình của nó xuống. Dù vậy, ở các kịch bản prompt dài, toàn bộ các phiên vẫn xong sớm hơn. Đây là lựa chọn thiết kế, không phải lỗi.
+- **Prompt ngắn đứng sau prompt dài.** Các lượt đo này dùng `--read-order short`, mặc định lúc đó, vốn không ngắt ngang một prompt đang đọc dở. Một prompt 3K token gửi vào lúc prompt 220K token đang đọc phải chờ 11,76 s mới có token đầu tiên, so với 1,27 s của vLLM. Mặc định nay là `between`, đọc prompt ngắn vào giữa hai khối của prompt dài.
 - **Các vòng có nhiều hàng.** Với bốn coding agent, mỗi vòng có từ 13 đến 16 hàng, và những vòng này hiện chạy lâu hơn mức đáng lẽ. Ở lần đo sau với 24 vòng mỗi ca, khi mọi prompt đã đọc xong, mỗi phiên sinh 123 tok/s so với 134 của vLLM (prompt 16K) và 129 so với 141 (64K), tức chậm hơn khoảng 0,7 giây cho mỗi 1.000 token. Việc này còn để ngỏ, và chưa biết các card khác ra sao.
 
 ## Bộ nhớ

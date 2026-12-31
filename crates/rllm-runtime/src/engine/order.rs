@@ -46,7 +46,7 @@ pub const MOST: usize = 16;
 pub const SHARE: usize = 4;
 
 /// The order in which prompts that wait are read. An engine begins with that of arrival, by which
-/// the tools of `tools/target` measure; the server asks for `Short` unless told otherwise.
+/// the tools of `tools/target` measure; the server asks for `Between` unless told otherwise.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum ReadOrder {
     /// A short one may go ahead of longer ones, within the bound of this module.

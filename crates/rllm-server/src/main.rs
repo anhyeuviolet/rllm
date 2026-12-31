@@ -46,13 +46,13 @@ rllm-server CHECKPOINT --fake [options]    a fixed answer, without a model or a 
                        bits, 0.58 times the memory of fp8 with larger errors: fp4, or fp4b, which
                        looks for the best scales. Neither is a default
   --queue N            requests that may wait, default 64
-  --read-order NAME    which prompt is read next. short (default): of those that wait a short one may go
-                       ahead of others that take four times as long or more. Their reading begins later
-                       by about a quarter of their chunks, and about 16 chunks (2.6 s) at most, and is
-                       slower while those that went ahead draw: up to 4.8 s in all for 260K. between: as
-                       short, and a short one may also be read between two chunks of a long one that is
-                       being read, which stands still meanwhile, within the same bound; once three in a
-                       row fail so, as short for good. arrival: as they came
+  --read-order NAME    which prompt is read next. short: of those that wait a short one may go ahead of
+                       others that take four times as long or more. Their reading begins later by about
+                       a quarter of their chunks, and about 16 chunks (2.6 s) at most, and is slower
+                       while those that went ahead draw: up to 4.8 s in all for 260K.
+                       between (default): as short, and a short one may also be read between two chunks
+                       of a long one that is being read, which stands still meanwhile, within the same
+                       bound; once three in a row fail so, as short for good. arrival: as they came
   --timeout SECONDS    longest time for one request, default none
   --keep-alive-secs N  a stream of /v1/chat/completions or /v1/completions that has said nothing for
                        so long says an SSE comment, which clients read over: while its prompt waits or
@@ -143,7 +143,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Option<Args> {
         max_tokens: None,
         prefixes: DEFAULT_CAP,
         queue: policy::QUEUE,
-        order: ReadOrder::Short,
+        order: ReadOrder::Between,
         timeout: None,
         keep_alive: None,
         drain: Duration::from_secs(30),
@@ -853,7 +853,7 @@ mod tests {
         assert!(!run("c m").unwrap().vision.off);
         assert!(run("c m --no-vision").unwrap().vision.off);
         assert!(run("c --fake --no-vision --queue 3").unwrap().vision.off);
-        assert_eq!(run("c --fake").unwrap().order, ReadOrder::Short);
+        assert_eq!(run("c --fake").unwrap().order, ReadOrder::Between);
         for (name, order) in [
             ("short", ReadOrder::Short),
             ("between", ReadOrder::Between),

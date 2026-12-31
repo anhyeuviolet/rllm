@@ -36,7 +36,7 @@ Nếu card phụ gặp lỗi, card chính tự đọc prompt một mình và câ
 
 1. Máy chủ kiểm tra tính hợp lệ của yêu cầu, áp dụng định dạng chat của mô hình rồi tách token.
 2. Engine tìm tiền tố khớp dài nhất trong kho tiền tố và khôi phục lại.
-3. Engine đọc phần còn lại của prompt theo từng khối. Giữa các khối, những phiên đang sinh token được xen kẽ chạy lượt của mình. Với `--read-order between`, một prompt ngắn hơn nhiều cũng có thể được đọc vào lúc đó.
+3. Engine đọc phần còn lại của prompt theo từng khối. Giữa các khối, những phiên đang sinh token được xen kẽ chạy lượt của mình. Một prompt ngắn hơn nhiều cũng có thể được đọc vào lúc đó, trừ khi `--read-order` chọn cách khác.
 4. Tiếp theo là giai đoạn sinh token theo từng vòng. Mỗi vòng chạy một bước chung cho tất cả các phiên đang hoạt động.
 5. Token trả về luồng máy chủ để giải mã thành văn bản, reasoning và tool call, rồi streaming về client.
 

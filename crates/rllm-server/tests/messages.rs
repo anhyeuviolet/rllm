@@ -188,7 +188,7 @@ fn app(tokenizer: Arc<Tokenizer>) -> App {
         tokenizer: tokenizer.clone(),
         end: Vec::new(),
         queue: 1,
-        order: rllm_runtime::engine::ReadOrder::Short,
+        order: rllm_runtime::engine::ReadOrder::Between,
         timeout: None,
         stall: Duration::ZERO,
         accept: Duration::ZERO,

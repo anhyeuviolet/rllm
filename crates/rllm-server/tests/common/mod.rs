@@ -147,7 +147,7 @@ impl Default for Setup {
             context: 4096,
             max_tokens: None,
             queue: 8,
-            order: rllm_runtime::engine::ReadOrder::Short,
+            order: rllm_runtime::engine::ReadOrder::Between,
             key: None,
             timeout: None,
             drain: Duration::from_secs(20),

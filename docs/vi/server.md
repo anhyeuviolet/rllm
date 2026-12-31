@@ -33,6 +33,8 @@ Khi đặt biến môi trường `NINFER_KEY`, client phải gửi kèm `Authori
 | `n` | Tối đa bằng số phiên đã cấu hình cho máy chủ |
 | Ảnh | PNG, JPEG, WebP và GIF (chỉ khung hình đầu tiên) dưới dạng data URL, tối đa 8 ảnh mỗi yêu cầu. Không tải ảnh từ URL từ xa |
 
+**Xuất JSON kèm công cụ.** Mô hình viết tự do cho tới khi gọi công cụ hoặc muốn kết thúc câu trả lời. Trường hợp đầu, phần chữ đó được trả về làm nội dung trước lời gọi. Trường hợp sau, phần chữ đó được trả về trong phần reasoning, kể cả khi `reasoning_effort` là `none`; sau đó server cho mô hình xem schema và mô hình viết JSON. Phần chữ này và schema được tính là token reasoning, nên cũng tính vào `max_tokens`. `thinking_token_budget` và `stop` không áp dụng cho chúng. Schema dài hơn 1.000 token hoặc hơn một phần tư `max_tokens` vẫn ràng buộc câu trả lời, nhưng không được đưa cho mô hình xem.
+
 Giá trị mặc định: temperature 1,0, `top_p` 0,95, `top_k` 20, `min_p` 0,05.
 
 **Không hỗ trợ:** `echo`, `best_of`, nhiều prompt trong một yêu cầu, video, LoRA, embeddings.

@@ -18,9 +18,9 @@
 use super::{
     Grammar, Refused,
     dfa::{Dfa, Form, MARKS, NoDfa},
-    limits::{MAX_STATES, MAX_WIDTH},
+    limits::{MAX_DEPTH, MAX_STATES, MAX_WIDTH},
     meter::Meter,
-    program::{NO_LIMIT, Node},
+    program::{Bad, NO_LIMIT, Node},
     schema::{self, ANY, Compiler, Kind, Made, Says, asks, written},
 };
 use serde_json::{Map, Value, json};
@@ -52,7 +52,8 @@ const MAX_REFS: usize = 32;
 impl<'a> Calls<'a> {
     /// The grammar of these calls, and what the reader needs to know of the tools to give every
     /// value the type that the schema means: a list like `tools`, with plain types. `or`: the
-    /// answer may instead be JSON that fits this schema.
+    /// answer may instead be JSON that fits this schema. Both have to be possible then: which of
+    /// them it is, is not decided here.
     pub fn grammar(&self, or: Option<&'a Value>) -> Result<(Grammar, Vec<Value>), Refused> {
         let meter = Rc::new(Meter::new());
         if let Some(schema) = self.beside {
@@ -120,7 +121,16 @@ impl<'a> Calls<'a> {
         c.program.fill(again, [open, c.end]);
         starts.push(open);
         let start = c.either(&starts)?;
-        Ok((c.finish(start)?, types))
+        let grammar = c.finish(start)?;
+        if or.is_some() {
+            // What nothing fits is left out of a choice without a word.
+            for (&one, place) in starts.iter().zip(["#", "tools"]) {
+                if grammar.program.need[one as usize] > MAX_DEPTH {
+                    return Err(schema::refused_whole(place, Bad::Empty));
+                }
+            }
+        }
+        Ok((grammar, types))
     }
 }
 

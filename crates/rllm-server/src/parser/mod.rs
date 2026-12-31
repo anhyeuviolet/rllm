@@ -4,6 +4,7 @@
 //! were kept out of the text. The output is what the HTTP layer turns into deltas. Joining the
 //! parts of one kind gives the same result however the input was cut into pieces.
 mod qwen4;
+pub(crate) use qwen4::is_space;
 #[cfg(test)]
 mod tests;
 
@@ -60,6 +61,11 @@ pub struct Sources {
 
 pub trait ModelParser: Send {
     fn push(&mut self, piece: Piece) -> Vec<Part>;
+    /// For an answer that is calls or JSON, with words before them ([`crate::constrain::Words`]).
+    /// What they are shows after them: before a call they are content, before a `</think>` they are
+    /// reasoning, and they are held until then. The next `note` bytes after that `</think>` are
+    /// dropped ([`crate::constrain::Note`]).
+    fn hold(&mut self, note: usize);
     /// Notes [`Self::sources`] from now on. Only those who ask for logprobs need them.
     fn note_sources(&mut self);
     /// Of the content since this was last asked.

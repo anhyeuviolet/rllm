@@ -878,6 +878,81 @@ fn blank_content_waits_for_text_or_is_dropped_before_a_call() {
 }
 
 #[test]
+fn held_words_are_content_before_a_call_and_reasoning_before_the_end_of_them() {
+    let demo = call("demo", &[]);
+    // The text, its reasoning, its content and its calls.
+    for (thinking, given, reasoning, content, calls) in [
+        (
+            true,
+            "Hm.</think>\n\nIt is 5.\n</think>{}",
+            "Hm.\n\nIt is 5.",
+            "{}",
+            0,
+        ),
+        (false, "It is 5.</think>{}", "It is 5.", "{}", 0),
+        // No words, or the start of the JSON that comes again.
+        (true, "Hm.</think>\n\n</think>{}", "Hm.", "{}", 0),
+        (true, "Hm.</think>\n\n{\"</think>{}", "Hm.", "{}", 0),
+        (false, "```</think>[1]", "", "[1]", 0),
+        (
+            true,
+            &format!("Hm.</think>\n\nI look.\n\n{demo}"),
+            "Hm.",
+            "\n\nI look.\n\n",
+            1,
+        ),
+        (
+            true,
+            &format!("Hm.</think>\n\n{demo}\n{demo}"),
+            "Hm.",
+            "",
+            2,
+        ),
+        // It ends before either.
+        (true, "Hm.</think>\n\nI lo", "Hm.", "\n\nI lo", 0),
+        (true, "Hm.", "Hm.", "", 0),
+    ] {
+        for size in 1..=5 {
+            let mut parser = make(thinking, &tools());
+            parser.hold(0);
+            let out = summary(&merge(run(parser, cut(&pieces(given), size))));
+            assert_eq!(
+                (out.reasoning.as_str(), out.content.as_str()),
+                (reasoning, content),
+                "{given:?} by {size}"
+            );
+            assert_eq!(out.calls.len(), calls, "{given:?} by {size}");
+        }
+        // The same with a note before the JSON, also where it is cut off.
+        let note = "\n\nJSON của câu trả lời:\n{}\n\n";
+        let given = given.replace("</think>{", &format!("</think>{note}{{"));
+        let given = given.replace("</think>[", &format!("</think>{note}["));
+        for size in 1..=5 {
+            let mut parser = make(thinking, &tools());
+            parser.hold(note.len());
+            let out = summary(&merge(run(parser, cut(&pieces(&given), size))));
+            assert_eq!(
+                (out.reasoning.as_str(), out.content.as_str()),
+                (reasoning, content),
+                "{given:?} by {size}"
+            );
+        }
+    }
+    // Nothing of them comes out before it is clear what they are, and all else does at once.
+    let mut p = make(true, &tools());
+    p.hold(0);
+    assert_eq!(p.push(text("a")), [Part::Reasoning("a".into())]);
+    for piece in [Piece::Special(END_THINK), text("b"), text(" c")] {
+        assert_eq!(p.push(piece), []);
+    }
+    assert_eq!(
+        p.push(Piece::Special(END_THINK)),
+        [Part::Reasoning("b c".into())]
+    );
+    assert_eq!(p.push(text("{")), [Part::Content("{".into())]);
+}
+
+#[test]
 fn nothing_is_held_longer_than_a_tag_needs() {
     let mut p = make(true, &tools());
     // Text that looks like tags is not looked at in reasoning and content.
@@ -1059,6 +1134,9 @@ fn run_dyn(parser: Box<dyn ModelParser>, pieces: Vec<Piece>) -> Vec<Part> {
     impl ModelParser for Boxed {
         fn push(&mut self, piece: Piece) -> Vec<Part> {
             self.0.push(piece)
+        }
+        fn hold(&mut self, note: usize) {
+            self.0.hold(note)
         }
         fn note_sources(&mut self) {
             self.0.note_sources()

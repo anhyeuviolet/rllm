@@ -237,7 +237,14 @@ fn read(app: &App, body: &[u8]) -> Result<Call, ApiError> {
     let mut chat = tools.chat;
     let mut request = Request::new(app, prompt, max_tokens, settings)?.with(app, extras)?;
     // Last, as in chat.
-    request.form = Form::of_answer(app, format, &choice, &mut chat, parallel)?;
+    request.form = Form::of_answer(
+        app,
+        format,
+        &choice,
+        &mut chat,
+        parallel,
+        request.max_tokens,
+    )?;
     Ok(Call {
         request,
         tools: chat,

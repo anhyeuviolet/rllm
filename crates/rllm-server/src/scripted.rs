@@ -349,7 +349,8 @@ impl Scripted {
         let id = script.get(s.at - 1).copied().unwrap_or(self.end);
         let steer = &s.steer;
         if steer.penalties.is_none() && steer.force.is_none() && steer.scores.is_none() {
-            return self.masked(s, id);
+            let id = self.masked(s, id)?;
+            return Ok(s.steer.taken(id));
         }
         // Through the code of the runtime, over logits that say the script.
         let row = self.logits(id);
@@ -363,7 +364,7 @@ impl Scripted {
             s.at = end.map_or(s.at, |at| at + 1);
         }
         s.steer.score(&row, id)?;
-        Ok(id)
+        Ok(s.steer.taken(id))
     }
 
     /// Logits for which `id` is the likeliest token, the one after it is close behind, and all

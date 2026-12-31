@@ -860,7 +860,7 @@ pub(super) fn written(form: Form, value: &Value) -> Vec<u8> {
     form.fixed(value.to_string()).into_bytes()
 }
 
-fn refused_whole(at: &str, bad: Bad) -> Refused {
+pub(super) fn refused_whole(at: &str, bad: Bad) -> Refused {
     let why = match bad {
         Bad::TooLarge => "the schema is too large",
         Bad::TooWide => "too many ways to go on at one place, such as optional fields in a row",

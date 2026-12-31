@@ -1,5 +1,6 @@
 //! From drawn tokens to text and control tokens, and where the answer ends.
 use crate::{
+    constrain::Form,
     parser::{self, ModelParser, Part, Piece},
     request::Request,
 };
@@ -50,6 +51,9 @@ pub struct Slice {
     /// of a character: the one that completes it begins at the same place. None for a token that
     /// ends an answer.
     pub spans: Vec<Option<Range<usize>>>,
+    /// Which of its tokens are of a note ([`crate::constrain::Note`]). The client gets nothing of
+    /// them: they are not in `spans`, and have to be left out of `scores`.
+    pub noted: Range<usize>,
 }
 
 /// Counts the text of the tokens as if nothing were held back or cut off.
@@ -106,6 +110,15 @@ pub struct Answer {
     thinking: bool,
     tokens: usize,
     reasoning: usize,
+    /// The tokens after the reasoning that may turn out to be more of it, for an answer that is
+    /// calls or JSON ([`crate::parser::ModelParser::hold`]). A stop string is not looked for in
+    /// them: it would end the answer before there is one.
+    words: Option<usize>,
+    /// The tokens of the note that follows them where they are more reasoning
+    /// ([`crate::constrain::Note`]), and those that are still to come. They count as reasoning, and
+    /// no stop string is looked for in them either.
+    note: usize,
+    noting: usize,
     /// For a request with `logprobs`.
     places: Option<Places>,
     /// For [`Request::one_call`].
@@ -129,6 +142,12 @@ impl Answer {
             }),
             Err(e) => Err(Error(e.to_string())),
         };
+        let note = request.form.as_ref().and_then(Form::either);
+        // Also where they come later: one that is not right is refused here.
+        let mut text = TextStream::new(request.stop.clone())?;
+        if note.is_some() && !request.prompt.thinking {
+            text = TextStream::new(Vec::new())?;
+        }
         Ok(Self {
             one_call: request.one_call.then(one_call).transpose()?,
             places: request.extras.logprobs.map(|_| places()).transpose()?,
@@ -140,12 +159,15 @@ impl Answer {
             ignore_eos: request.ignore_eos,
             min_tokens: request.min_tokens,
             max_tokens: request.max_tokens,
-            text: TextStream::new(request.stop.clone())?,
+            text,
             run: Vec::new(),
             shown: 0,
             thinking: request.prompt.thinking,
             tokens: 0,
             reasoning: 0,
+            words: note.map(|_| 0),
+            note: note.map_or(0, |note| note.tokens.len()),
+            noting: 0,
         })
     }
 
@@ -158,7 +180,12 @@ impl Answer {
         let mut pieces = Vec::new();
         let mut used = 0;
         let mut finish = None;
+        let mut noted = 0..0;
         while finish.is_none() && used < slice.len() {
+            if self.noting > 0 {
+                let from = if noted.is_empty() { used } else { noted.start };
+                noted = from..used + 1;
+            }
             finish = self.token(slice[used], &mut pieces)?;
             used += 1;
         }
@@ -180,6 +207,7 @@ impl Answer {
                 end,
                 scores: Vec::new(),
                 spans: spans.unwrap_or_default(),
+                noted,
             },
             Taken { used, finish },
         ))
@@ -197,10 +225,24 @@ impl Answer {
                 return Ok(Some(Finish::Stop));
             }
         } else {
-            self.thinking &= Some(id) != self.think_end;
+            let thought = std::mem::take(&mut self.thinking);
+            self.thinking = thought && Some(id) != self.think_end;
             self.reasoning += usize::from(self.thinking);
             let name = std::str::from_utf8(self.tokenizer.token_bytes(id)?);
-            if name.is_ok_and(|name| self.tokenizer.special(name) == Some(id)) {
+            let special = name.is_ok_and(|name| self.tokenizer.special(name) == Some(id));
+            if !thought {
+                match &mut self.words {
+                    Some(words) if !special => *words += 1,
+                    words => {
+                        let words = words.take().filter(|_| Some(id) == self.think_end);
+                        if let Some(words) = words {
+                            self.reasoning += words;
+                            self.noting = self.note;
+                        }
+                    }
+                }
+            }
+            if special {
                 if let Some(places) = &mut self.places {
                     places.special();
                 }
@@ -210,6 +252,11 @@ impl Answer {
                     pieces.push(Piece::Special(id));
                     self.run.clear();
                     self.shown = 0;
+                    let stop = match self.words.is_some() || self.noting > 0 {
+                        true => Vec::new(),
+                        false => self.stop.clone(),
+                    };
+                    self.text = TextStream::new(stop)?;
                     if let Some(call) = &mut self.one_call {
                         call.push(Piece::Special(id));
                         // As a stop string, whatever `min_tokens` and `ignore_eos` say. The
@@ -222,10 +269,23 @@ impl Answer {
             } else {
                 if let Some(places) = &mut self.places {
                     places.text(&self.tokenizer, id)?;
+                    if self.noting > 0 {
+                        places.spans.pop();
+                    }
                 }
                 self.run.push(id);
                 let text = self.text.push(&self.tokenizer, id)?;
                 self.show(text, pieces);
+                if self.noting > 0 {
+                    self.reasoning += 1;
+                    self.noting -= 1;
+                    if self.noting == 0 {
+                        self.flush(pieces);
+                        self.run.clear();
+                        self.shown = 0;
+                        self.text = TextStream::new(self.stop.clone())?;
+                    }
+                }
             }
         }
         if !self.text.stopped() && self.tokens == self.max_tokens {

@@ -1092,6 +1092,56 @@ fn an_answer_has_the_form_of_its_text_format() {
     server.stop();
 }
 
+/// With tools beside the format the words before the JSON are reasoning, and count as such. Those
+/// before a call are a message.
+#[test]
+fn with_tools_the_words_before_the_json_are_reasoning() {
+    let format = json!({"type": "json_schema", "name": "answer", "schema": {"type": "object",
+        "required": ["n"], "additionalProperties": false, "properties": {"n": {"type": "integer"}}}});
+    let call = "<tool_call>\n<function=exec_command>\n<parameter=cmd>\nls\n</parameter>\n</function>\n</tool_call>";
+    for (says, kinds) in [
+        ("\n\nIt is 5.", &["reasoning", "message"][..]),
+        (
+            &format!("\n\nI look.\n\n{call}"),
+            &["reasoning", "message", "function_call"],
+        ),
+        (&format!("\n\n{call}"), &["reasoning", "function_call"]),
+    ] {
+        let server = Server::start(steering(format!("Hm.</think>{says}").leak()), |_| {});
+        for seed in 0..10 {
+            for stream in [false, true] {
+                let more = json!({"text": {"format": format}, "seed": seed, "tools": tools(),
+                    "max_output_tokens": 3000, "include": ["message.output_text.logprobs"]});
+                let said = whole(&server, &ask(more), stream);
+                assert_eq!(said["status"], "completed", "{said}");
+                let output = said["output"].as_array().unwrap();
+                let made: Vec<_> = output.iter().map(|item| &item["type"]).collect();
+                assert_eq!(made, kinds, "{said}");
+                let thought = &output[0]["content"][0]["text"];
+                let tokens = &said["usage"]["output_tokens_details"]["reasoning_tokens"];
+                if kinds.len() == 2 && kinds[1] == "message" {
+                    assert_eq!(thought, "Hm.\n\nIt is 5.");
+                    // One token for each byte, those of the note with the schema too.
+                    let note = format!(
+                        "\n\nThe answer as JSON that follows this JSON Schema:\n{}\n\n",
+                        format["schema"]
+                    );
+                    assert_eq!(tokens, 13 + note.len());
+                    let text = output[1]["content"][0]["text"].as_str().unwrap();
+                    let value: Value = serde_json::from_str(text).unwrap();
+                    assert!(value["n"].is_number(), "{text}");
+                    let scored = output[1]["content"][0]["logprobs"].as_array().unwrap();
+                    let scored = scored.iter().map(|one| one["token"].as_str().unwrap());
+                    assert_eq!(scored.collect::<String>(), text);
+                } else {
+                    assert_eq!((thought, tokens), (&json!("Hm."), &json!(3)));
+                }
+            }
+        }
+        server.stop();
+    }
+}
+
 /// A forced `tool_choice`. A tool of a namespace may be named as the client knows it.
 #[test]
 fn a_call_that_is_asked_for_is_made() {

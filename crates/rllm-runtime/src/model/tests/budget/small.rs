@@ -79,6 +79,7 @@ impl Guide for Mixed {
             penalties: self.penalties.clone(),
             force: self.limit.as_ref().and_then(ThinkingLimit::forced),
             scores: self.scores.clone(),
+            ..Steer::default()
         })
     }
     fn room(&self) -> usize {

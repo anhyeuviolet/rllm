@@ -33,6 +33,8 @@ If the environment variable `NINFER_KEY` is set, clients must send it as `Author
 | `n` | Up to the server's configured number of sessions |
 | Images | PNG, JPEG, WebP, and GIF (first frame only) as data URLs, at most 8 per request. Remote URLs are not fetched |
 
+**JSON output together with tools.** The model writes freely until it calls a tool or wants to end its answer. In the first case, its words are returned as content before the call. In the second, they are returned as reasoning, even with `reasoning_effort: none`; the server then shows the model the schema, and the model writes the JSON. Those words and the schema count as reasoning tokens, and so toward `max_tokens`. `thinking_token_budget` and `stop` do not apply to them. A schema of more than 1,000 tokens, or more than a quarter of `max_tokens`, still holds the answer to its form, but is not shown to the model.
+
 Defaults: temperature 1.0, `top_p` 0.95, `top_k` 20, `min_p` 0.05.
 
 **Not supported:** `echo`, `best_of`, multiple prompts in one request, video, LoRA, embeddings.

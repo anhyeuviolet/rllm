@@ -247,6 +247,7 @@ impl Guide for Steering {
             penalties: self.penalties.clone(),
             force: self.limit.as_ref().and_then(ThinkingLimit::forced),
             scores: self.wanted.clone(),
+            instead: self.form.as_ref().and_then(Follow::instead),
         })
     }
 
@@ -275,7 +276,9 @@ impl Guide for Steering {
         if let Some(limit) = &mut self.limit {
             limit.drawn(id);
         }
-        if let Some(penalties) = &self.penalties {
+        // What the model did not write is not repeated where it writes it.
+        let own = !self.form.as_ref().is_some_and(Follow::notes);
+        if let Some(penalties) = self.penalties.as_ref().filter(|_| own) {
             penalties.borrow_mut().drawn(id);
         }
         if let Some(form) = &mut self.form {

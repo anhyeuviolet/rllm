@@ -33,6 +33,8 @@
 | `n` | 最高不超过服务端配置的会话数 |
 | 图像输入 | 支持 PNG、JPEG、WebP 和 GIF（仅取第一帧），需以 Data URL 传入，单次请求最多 8 张。不支持拉取远程 URL |
 
+**JSON 输出与工具同时使用。** 模型先自由书写，直到调用工具或准备结束回答。若调用工具，这些文字作为调用之前的内容返回；若准备结束回答，这些文字作为思考内容返回（`reasoning_effort` 为 `none` 时也是如此），随后服务器向模型展示 Schema，由模型写出 JSON。这些文字和 Schema 计入思考 token，因此也计入 `max_tokens`；`thinking_token_budget` 和 `stop` 对它们不起作用。超过 1,000 个 token 或超过 `max_tokens` 四分之一的 Schema 仍会约束回答的格式，但不会展示给模型。
+
 默认采样参数：temperature 1.0、`top_p` 0.95、`top_k` 20、`min_p` 0.05。
 
 **不支持：** `echo`、`best_of`、单次请求传入多条提示词、视频、LoRA、Embedding。

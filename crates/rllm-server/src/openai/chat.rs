@@ -149,7 +149,14 @@ fn read(app: &App, body: &[u8]) -> Result<Call, ApiError> {
     let mut tools = tools;
     let mut request = Request::new(app, prompt, max_tokens, settings)?.with(app, extras)?;
     // Last, since it may wait: only a request that fits the context does.
-    request.form = Form::of_answer(app, format, &choice, &mut tools, parallel)?;
+    request.form = Form::of_answer(
+        app,
+        format,
+        &choice,
+        &mut tools,
+        parallel,
+        request.max_tokens,
+    )?;
     Ok(Call {
         request,
         count,

@@ -892,7 +892,10 @@ impl Worker {
                     answer.push(slice).map_err(|e| RuntimeError::Invalid(e.0))?;
                 if let Some(scored) = &scored {
                     // One for each token of the slice, also for those that nobody takes any more.
-                    slice.scores = scored.borrow_mut().drain(..).take(taken.used).collect();
+                    let mut scored = scored.borrow_mut();
+                    let used = scored.drain(..).take(taken.used).enumerate();
+                    let own = used.filter(|(i, _)| !slice.noted.contains(i));
+                    slice.scores = own.map(|(_, scores)| scores).collect();
                 }
                 // The first token comes from reading the prompt.
                 if out.tokens > 0 {

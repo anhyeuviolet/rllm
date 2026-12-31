@@ -2,6 +2,7 @@
 use crate::{
     App,
     answer::End,
+    constrain::Form,
     engine_thread::{Generation, Output},
     error::ApiError,
     parser::{self, ModelParser, Part, Sources},
@@ -69,6 +70,9 @@ impl Reply {
             .map_err(|e| ApiError::internal(e.to_string()))?;
         if request.extras.logprobs.is_some() {
             parser.note_sources();
+        }
+        if let Some(note) = request.form.as_ref().and_then(Form::either) {
+            parser.hold(note.bytes);
         }
         Ok(Self {
             generation: app.engine.submit(request).await?,

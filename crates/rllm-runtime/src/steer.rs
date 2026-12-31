@@ -28,6 +28,9 @@ pub struct Steer {
     /// This token and no other, also where `allowed` leaves it out.
     pub force: Option<u32>,
     pub scores: Option<Wanted>,
+    /// A token of these is drawn as any other, but the second is what the answer goes on with: so
+    /// an answer that would end here does not. The scores are those of the token that was drawn.
+    pub instead: Option<(Arc<[u32]>, u32)>,
 }
 
 impl Steer {
@@ -41,7 +44,15 @@ impl Steer {
 
     /// Whether the draw is one without any of this.
     pub fn is_none(&self) -> bool {
-        self.allowed.is_none() && !self.on_host()
+        self.allowed.is_none() && self.instead.is_none() && !self.on_host()
+    }
+
+    /// What the answer goes on with once `id` is drawn: `id`, but for [`Self::instead`].
+    pub fn taken(&self, id: u32) -> u32 {
+        match &self.instead {
+            Some((these, other)) if these.contains(&id) => *other,
+            _ => id,
+        }
     }
 
     /// Whether it takes the logits on the host.
@@ -132,7 +143,8 @@ pub trait Guide {
     fn works(&self) -> bool {
         true
     }
-    /// The token that was drawn. Not called for the one that ends the answer.
+    /// The token that was drawn, or the one that was taken [`instead`](Steer::instead). Not called
+    /// for the one that ends the answer.
     fn drawn(&mut self, id: u32) -> Result<()>;
 }
 
@@ -230,7 +242,9 @@ impl SteerOps {
             )));
         }
         if !steer.on_host() {
-            return self.draw_masked(text, logits, steer.allowed.as_deref(), sampling, random);
+            let allowed = steer.allowed.as_deref();
+            let id = self.draw_masked(text, logits, allowed, sampling, random)?;
+            return Ok(steer.taken(id));
         }
         // Read once for all that needs it, and small beside a step: half a megabyte.
         let row = self.stream.clone_dtoh(&logits)?;
@@ -239,7 +253,7 @@ impl SteerOps {
             None => self.draw_masked(text, logits, steer.allowed.as_deref(), sampling, random)?,
         };
         steer.score(&row, id)?;
-        Ok(id)
+        Ok(steer.taken(id))
     }
 
     /// Draws from the tokens of `allowed`, or as without a steer.
@@ -309,6 +323,18 @@ mod tests {
         }
         let reasoning = text.len() - (last_start as usize + 1);
         (reasoning >= most).then_some(end)
+    }
+
+    #[test]
+    fn a_token_that_is_not_to_come_is_drawn_and_another_is_taken() {
+        let steer = Steer {
+            instead: Some((Arc::new([7, 9]), 3)),
+            ..Steer::default()
+        };
+        // Such a draw is no draw as without a steer.
+        assert!(!steer.is_none() && Steer::default().is_none());
+        assert_eq!([7, 8, 9, 3].map(|id| steer.taken(id)), [3, 8, 3, 3]);
+        assert_eq!(Steer::default().taken(7), 7);
     }
 
     #[test]
@@ -382,6 +408,7 @@ mod tests {
             penalties: Some(Rc::new(RefCell::new(penalties))),
             force: None,
             scores: Some(wanted.clone()),
+            instead: None,
         };
         let mut random = Random::new(1);
         // 1 may not come, and 2 lost its lead over 3.

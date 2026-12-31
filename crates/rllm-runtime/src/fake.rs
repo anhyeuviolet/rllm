@@ -77,13 +77,14 @@ impl Open {
     /// `token`, or the next one that may come.
     fn heed(&self, token: u32) -> u32 {
         if let Some(id) = self.steer.force {
-            return id;
+            return self.steer.taken(id);
         }
         let Some(allowed) = &self.steer.allowed else {
-            return token;
+            return self.steer.taken(token);
         };
         let next = allowed.ids().find(|&id| id >= token);
-        next.or(allowed.ids().next()).expect("a mask of none")
+        let next = next.or(allowed.ids().next()).expect("a mask of none");
+        self.steer.taken(next)
     }
 }
 

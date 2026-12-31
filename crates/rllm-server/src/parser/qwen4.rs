@@ -5,6 +5,7 @@
 //!
 //! Follows code of vLLM, Apache-2.0: see `THIRD_PARTY_NOTICES.md`.
 use super::{ModelParser, ParserError, Part, Piece, Source, Sources};
+use crate::constrain::JSON_BEGINS;
 use rllm_text::tokenizer::Tokenizer;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -85,6 +86,11 @@ pub(super) struct Qwen4 {
     // starts before that.
     seen_text: bool,
     blank: String,
+    /// All content is kept back like that, blank or not ([`ModelParser::hold`]).
+    hold: bool,
+    /// The length of the note that comes where they end before JSON, and what is left of it.
+    note: usize,
+    drop: usize,
     /// Where the piece that is being read begins, and what it counts ([`Source`]).
     at: usize,
     size: usize,
@@ -145,6 +151,9 @@ impl Qwen4 {
             out: Vec::new(),
             seen_text: false,
             blank: String::new(),
+            hold: false,
+            note: 0,
+            drop: 0,
             at: 0,
             size: 0,
             notes: false,
@@ -202,10 +211,19 @@ impl Qwen4 {
     // comes. It looks at whole deltas, this looks at characters, so a blank prefix is also
     // dropped when text follows it in the same piece after a call.
     fn content(&mut self, text: &str) {
+        // The note ends where a character does, and so does every text.
+        let noted = self.drop.min(text.len());
+        let text = &text[noted..];
+        self.drop -= noted;
+        self.at += noted;
+        self.size -= noted.min(self.size);
         if text.is_empty() {
             return;
         }
-        if self.seen_text {
+        if self.hold {
+            self.blank_sources.extend(self.source(text, 0));
+            self.blank.push_str(text);
+        } else if self.seen_text {
             self.sources.extend(self.source(text, 0));
             self.add(Part::Content(text.into()));
         } else if let Some(at) = text.find(|c| !is_space(c)) {
@@ -218,6 +236,29 @@ impl Qwen4 {
         } else if !self.started {
             self.blank_sources.extend(self.source(text, 0));
             self.blank.push_str(text);
+        }
+    }
+
+    /// The words that were held come before a call, or else before the JSON of the answer.
+    fn let_go(&mut self, call: bool) {
+        if !std::mem::take(&mut self.hold) {
+            return;
+        }
+        let words = std::mem::take(&mut self.blank);
+        let mut sources = std::mem::take(&mut self.blank_sources);
+        let start = words.trim_start_matches(is_space);
+        if call {
+            if !start.is_empty() {
+                self.seen_text = true;
+                self.sources.append(&mut sources);
+                self.add(Part::Content(words));
+            }
+            return;
+        }
+        self.drop = self.note;
+        // The first letters of JSON are no reasoning: all of it comes again now.
+        if !start.is_empty() && !JSON_BEGINS.iter().any(|begin| start.starts_with(begin)) {
+            self.add(Part::Reasoning(words.trim_end_matches(is_space).into()));
         }
     }
 
@@ -257,6 +298,7 @@ impl Qwen4 {
             if tool && !(self.state == State::Gap && self.empty) {
                 self.abort(false);
             }
+            self.let_go(true);
             self.state = State::Gap;
             self.empty = true;
             self.started = true;
@@ -267,9 +309,10 @@ impl Qwen4 {
             self.state = State::Content;
         } else if id == ids.end_think && self.state == State::Reasoning {
             self.state = State::Content;
-        } else if id == ids.end_think && self.state == State::Content
-            || id == ids.think && self.state == State::Reasoning
-        {
+        } else if id == ids.end_think && self.state == State::Content {
+            // Dropped.
+            self.let_go(false);
+        } else if id == ids.think && self.state == State::Reasoning {
             // Dropped.
         } else if id == ids.think {
             self.text("<think>");
@@ -533,6 +576,11 @@ impl ModelParser for Qwen4 {
         std::mem::take(&mut self.out)
     }
 
+    fn hold(&mut self, note: usize) {
+        self.hold = true;
+        self.note = note;
+    }
+
     fn note_sources(&mut self) {
         self.notes = true;
     }
@@ -579,7 +627,7 @@ fn held(text: &str, marks: &[&str]) -> usize {
 }
 
 /// What `str.strip` removes: it also takes the four information separators.
-fn is_space(c: char) -> bool {
+pub(crate) fn is_space(c: char) -> bool {
     c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c)
 }
 

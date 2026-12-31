@@ -305,35 +305,181 @@ fn a_call_that_is_asked_for_is_made_with_the_real_tokens() {
     server.stop();
 }
 
+/// The model writes as it likes until it calls a tool or wants to end its answer. Then the words
+/// were what it says before its call, or more of its reasoning before the JSON.
 #[test]
-fn with_tools_and_a_format_an_answer_is_a_call_or_the_format() {
-    let server = Server::start(setup(), |_| {});
+fn with_tools_and_a_format_the_model_chooses_a_call_or_the_format() {
     let schema = &schemas()[0];
-    let (mut texts, mut calls) = (0, 0);
-    for seed in 0..60 {
-        let body = chat(
-            json!({"tools": tools(), "response_format": format_of(schema), "seed": seed,
-            "max_tokens": 3000}),
-        );
-        let choice = server.post(CHAT, &body).json()["choices"][0].clone();
-        match choice["message"]["tool_calls"].as_array() {
-            Some(made) => {
-                assert_eq!(choice["finish_reason"], "tool_calls");
+    // What the model would say, and of it the reasoning, the text before a call, and the tool.
+    for (says, more, before, tool) in [
+        ("\n\nIt is five.", "\n\nIt is five.", "", None),
+        ("", "", "", None),
+        // It would write JSON, right or wrong: it does so in the form.
+        ("\n\n{\"x\": 1}", "", "", None),
+        ("```json\n{\"x\": 1}\n```", "", "", None),
+        (
+            "\n\n<tool_call>\n<function=now>\n</function>\n</tool_call>",
+            "",
+            "",
+            Some("now"),
+        ),
+        (
+            "\n\nI look at the time.\n\n<tool_call>\n<function=now>\n</function>\n</tool_call>",
+            "",
+            "I look at the time.",
+            Some("now"),
+        ),
+        // A call that is not right becomes one.
+        (
+            "I write.<tool_call>\n<function=write>\nHm",
+            "",
+            "I write.",
+            Some("write"),
+        ),
+    ] {
+        let setup = Setup {
+            answer: format!("Let me see.</think>{says}").leak(),
+            extras: Some(4),
+            ..setup()
+        };
+        let server = Server::start(setup, |_| {});
+        for seed in 0..24 {
+            let (thinks, streams, scores) = (seed % 2 == 0, seed % 4 < 2, seed % 3 == 0);
+            let body = chat(
+                json!({"tools": tools(), "response_format": format_of(schema), "seed": seed,
+                "max_tokens": 3000, "stream": streams, "logprobs": scores,
+                "reasoning_effort": if thinks { "high" } else { "none" }}),
+            );
+            let reply = server.post(CHAT, &body);
+            assert_eq!(reply.status, 200, "{}", reply.body);
+            let (text, reasoning, reason) = said_by(&reply);
+            let thought = if thinks { "Let me see." } else { "" };
+            assert_eq!(reasoning, format!("{thought}{more}"), "{says:?} {seed}");
+            let Some(tool) = tool else {
+                assert_eq!(reason, "stop");
+                let value = serde_json::from_str(&text);
+                fits(schema, &value.unwrap_or_else(|e| panic!("{e}: {text:?}")));
+                if scores && !streams {
+                    // Those of the answer and its words, and none of the schema.
+                    let reply = reply.json();
+                    let all = reply["choices"][0]["logprobs"]["content"].as_array();
+                    let all = all
+                        .unwrap()
+                        .iter()
+                        .map(|one| one["token"].as_str().unwrap());
+                    let all = all.collect::<String>();
+                    assert!(!all.contains("JSON Schema"), "{all}");
+                    assert!(all.contains(more) && all.contains(&text[..1]), "{all}");
+                }
+                continue;
+            };
+            assert_eq!((text.trim(), reason.as_str()), (before, "tool_calls"));
+            if !streams {
+                let choice = &reply.json()["choices"][0];
+                let made = choice["message"]["tool_calls"].as_array().unwrap();
+                assert_eq!(made[0]["function"]["name"], tool);
                 for call in made {
                     let arguments = call["function"]["arguments"].as_str().unwrap();
                     let name = call["function"]["name"].as_str().unwrap();
                     right_call(name, &serde_json::from_str(arguments).unwrap());
                 }
-                calls += 1;
             }
-            None => {
-                let text = choice["message"]["content"].as_str().unwrap();
-                fits(schema, &serde_json::from_str(text).unwrap());
-                texts += 1;
+        }
+        server.stop();
+    }
+
+    // A stop string ends the answer, and not the words before it.
+    let setup_of = |answer: &str| Setup {
+        answer: answer.to_string().leak(),
+        extras: Some(2),
+        ..setup()
+    };
+    let server = Server::start(setup_of("Let me see.</think>\n\nIt is\n\nfive."), |_| {});
+    for (stop, whole) in [("\n\n", true), ("{", false)] {
+        for effort in ["high", "none"] {
+            let body = chat(
+                json!({"tools": tools(), "response_format": format_of(schema), "seed": 3,
+                "max_tokens": 3000, "stop": [stop], "reasoning_effort": effort}),
+            );
+            let (text, reasoning, reason) = said_by(&server.post(CHAT, &body));
+            assert!(
+                reason == "stop" && reasoning.ends_with("\n\nIt is\n\nfive."),
+                "{reasoning}"
+            );
+            match whole {
+                true => fits(schema, &serde_json::from_str(&text).unwrap()),
+                false => assert_eq!(text, ""),
             }
         }
     }
-    assert!(texts > 5 && calls > 5, "{texts} texts, {calls} calls");
+    // A schema that is too long to be told holds as well.
+    let mut long = schema.clone();
+    long["description"] = json!("é\"{".repeat(600));
+    for (told, penalty) in [(schema, 0.), (&long, 0.), (schema, 1.5)] {
+        let body = chat(
+            json!({"tools": tools(), "response_format": format_of(told), "seed": 5,
+            "max_tokens": 3000, "frequency_penalty": penalty}),
+        );
+        let (text, reasoning, _) = said_by(&server.post(CHAT, &body));
+        fits(schema, &serde_json::from_str(&text).unwrap());
+        // With a penalty the model writes other letters than those of its script.
+        assert!(penalty > 0. || reasoning.ends_with("five."), "{reasoning}");
+    }
+    // It is told only where that leaves the most of `max_tokens` to the answer. One token for each
+    // byte here.
+    let words = "\n\nIt is\n\nfive.".len();
+    let note = format!("\n\nThe answer as JSON that follows this JSON Schema:\n{schema}\n\n").len();
+    for (max_tokens, told) in [(4 * note, note), (4 * note - 1, 0)] {
+        let body = chat(
+            json!({"tools": tools(), "response_format": format_of(schema), "seed": 5,
+            "max_tokens": max_tokens, "reasoning_effort": "none"}),
+        );
+        let usage = &server.post(CHAT, &body).json()["usage"];
+        let thought = &usage["completion_tokens_details"]["reasoning_tokens"];
+        assert_eq!(thought, &json!(words + told), "{usage}");
+    }
+    for effort in ["high", "none"] {
+        let body = chat(
+            json!({"tools": tools(), "response_format": format_of(schema), "stop": "",
+            "reasoning_effort": effort}),
+        );
+        assert_eq!(server.post(CHAT, &body).status, 400);
+    }
+    // The end of the tokens comes first: what there is, and why.
+    let body = chat(
+        json!({"tools": tools(), "response_format": format_of(schema), "max_tokens": 5,
+        "reasoning_effort": "none"}),
+    );
+    let (text, reasoning, reason) = said_by(&server.post(CHAT, &body));
+    assert_eq!(
+        (text.trim(), reasoning.as_str(), reason.as_str()),
+        ("It", "", "length")
+    );
+    // Also in the middle of the schema, of which nothing is said.
+    let long = "five ".repeat((4 * note - note / 2) / 5);
+    let talks = Server::start(setup_of(&format!("Let me see.</think>{long}")), |_| {});
+    let body = chat(
+        json!({"tools": tools(), "response_format": format_of(schema), "max_tokens": 4 * note,
+        "reasoning_effort": "none"}),
+    );
+    let (text, reasoning, reason) = said_by(&talks.post(CHAT, &body));
+    assert_eq!((text.as_str(), reason.as_str()), ("", "length"));
+    assert_eq!(reasoning.trim_end(), long.trim_end());
+    talks.stop();
+    // A schema that nothing fits is refused with tools as it is without them.
+    let never = json!({"type": "object", "properties": {"a": false}, "required": ["a"]});
+    for tools in [json!([]), json!(tools())] {
+        let body = chat(json!({"tools": tools, "response_format": format_of(&never)}));
+        let reply = server.post(CHAT, &body);
+        assert!(
+            reply.status == 400 && reply.body.contains("no value fits"),
+            "{}",
+            reply.body
+        );
+    }
+    server.stop();
+
+    let server = Server::start(setup(), |_| {});
     // No tools, or none wanted: the format alone. A forced call: no text that it could hold for.
     for (more, call) in [
         (json!({"tools": []}), false),

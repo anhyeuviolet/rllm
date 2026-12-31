@@ -535,6 +535,25 @@ fn calls_are_written_as_the_template_writes_them() {
         let (grammar, _) = calls(&tools, None, true).grammar(Some(&schema)).unwrap();
         assert_eq!(takes(grammar, text), Ok(()));
     }
+    // One of the two that nothing fits is not left out in silence.
+    let never = json!({"type": "object", "properties": {"a": false}, "required": ["a"]});
+    let endless = json!({"type": "object", "properties": {"a": {"$ref": "#"}}, "required": ["a"]});
+    for none in [never, endless] {
+        let refused = calls(&tools, None, true).grammar(Some(&none)).unwrap_err();
+        assert!(
+            refused.at == "#" && refused.why.contains("no value fits"),
+            "{refused}"
+        );
+        let dead = [json!({"type": "function", "function": {"name": "dead", "parameters": none}})];
+        let refused = calls(&dead, None, true).grammar(Some(&schema)).unwrap_err();
+        assert!(
+            refused.at == "tools" && refused.why.contains("no value fits"),
+            "{refused}"
+        );
+        // Beside a tool that can be called it does no harm.
+        let both = [dead[0].clone(), tools[0].clone()];
+        assert!(calls(&both, None, true).grammar(Some(&schema)).is_ok());
+    }
 }
 
 /// The reader of a call looks for the end of a value before it reads the JSON of it, so a mark

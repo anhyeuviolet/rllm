@@ -7,6 +7,7 @@ use crate::{
     App,
     error::ApiError,
     metrics::Metrics,
+    parser::is_space,
     policy,
     request::{Fields, building},
 };
@@ -27,6 +28,51 @@ use std::{
 pub struct Form {
     /// At the start of an answer, with its first mask found.
     start: Matcher,
+    /// Where the answer is calls or JSON, whichever the model wants.
+    either: Option<Either>,
+}
+
+/// What [`Words`] needs to know.
+#[derive(Clone)]
+struct Either {
+    /// `<tool_call>`.
+    call: u32,
+    note: Note,
+}
+
+/// What the model gets to read once it has chosen JSON: the schema. Nothing else tells it what the
+/// JSON has to say, and an answer that only fits is right less often.
+///
+/// Not in the prompt: a model that knows there that JSON is wanted calls tools for no reason. Its
+/// tokens take a step of the engine each, and count for `max_tokens`. So it is empty where it would
+/// be long, or more than a small part of what the answer may take.
+#[derive(Clone, Default)]
+pub struct Note {
+    pub tokens: Arc<[u32]>,
+    /// The length of its text.
+    pub bytes: usize,
+}
+
+impl Note {
+    const LONGEST: usize = 1000;
+    /// The part of `max_tokens`: one in so many.
+    const PART: usize = 4;
+
+    fn new(tokenizer: &Tokenizer, schema: &Value, max_tokens: usize) -> Self {
+        let longest = Self::LONGEST.min(max_tokens / Self::PART);
+        let text = format!("\n\nThe answer as JSON that follows this JSON Schema:\n{schema}\n\n");
+        // So long that it cannot be few enough tokens.
+        if text.len() > 16 * Self::LONGEST || longest == 0 {
+            return Self::default();
+        }
+        match tokenizer.encode(&text, false) {
+            Ok(tokens) if tokens.len() <= longest => Self {
+                tokens: tokens.into(),
+                bytes: text.len(),
+            },
+            _ => Self::default(),
+        }
+    }
 }
 
 /// What `response_format` and its like ask for, but for `text`, which asks for nothing.
@@ -230,10 +276,18 @@ pub fn text_format(
 }
 
 impl Form {
-    fn new(app: &App, grammar: Grammar) -> Self {
+    fn new(app: &App, grammar: Grammar, either: Option<Either>) -> Self {
         Self {
             start: Matcher::ready(Arc::new(grammar), app.tokenizer.vocabulary().clone()),
+            either,
         }
+    }
+
+    /// Set where the answer is calls or JSON, whichever the model wants. It writes words before
+    /// either then, which the reader of the answer has to hold
+    /// ([`crate::parser::ModelParser::hold`]), and this note is between the words and the JSON.
+    pub fn either(&self) -> Option<&Note> {
+        self.either.as_ref().map(|either| &either.note)
     }
 
     /// The form of an answer without tools.
@@ -255,7 +309,7 @@ impl Form {
                     Grammar::json_schema(&schema).map_err(|e| Format::refused(at, &e))?
                 }
             };
-            Ok(Some(Self::new(app, grammar)))
+            Ok(Some(Self::new(app, grammar, None)))
         })
     }
 
@@ -263,13 +317,15 @@ impl Form {
     /// answer has to take them as they are afterwards ([`Calls::grammar`]).
     ///
     /// With a `choice` that asks for a call the answer is only calls, and `format` holds for a
-    /// text that is not there, as in vLLM. With tools and "auto" it is calls or what `format` asks.
+    /// text that is not there, as in vLLM. With tools and "auto" it is calls or what `format` asks,
+    /// see [`Words`].
     pub fn of_answer(
         app: &App,
         format: Option<Format>,
         choice: &Choice,
         tools: &mut Vec<Value>,
         parallel: bool,
+        max_tokens: usize,
     ) -> std::result::Result<Option<Self>, ApiError> {
         choice.check(tools)?;
         let calls = choice.forces() || *choice == Choice::Auto && !tools.is_empty();
@@ -330,7 +386,11 @@ impl Form {
                 }
                 of_tools(&e)
             })?;
-            Ok((Self::new(app, grammar), types))
+            let either = or.map(|schema| Either {
+                call: calls.tokens.open,
+                note: Note::new(&app.tokenizer, schema, max_tokens),
+            });
+            Ok((Self::new(app, grammar, either), types))
         })?;
         *tools = types;
         Ok(Some(form))
@@ -345,16 +405,36 @@ impl Form {
         metrics: &Arc<Metrics>,
     ) -> Follow {
         let think_end = tokenizer.special("</think>");
+        let v = tokenizer.vocabulary();
+        let words = self.either.as_ref().zip(think_end).map(|(either, turn)| {
+            let call = either.call;
+            let mut mask = TokenMask::before(v.ordinary(), v.size());
+            ends.iter().chain([&call]).for_each(|&id| mask.allow(id));
+            let mut only = TokenMask::none(v.size());
+            only.allow(turn);
+            Words {
+                call,
+                turn,
+                ends: ends.clone(),
+                note: either.note.tokens.clone(),
+                mask: Arc::new(mask),
+                only: Arc::new(only),
+                first: Some(Vec::new()),
+                over: false,
+            }
+        });
         Follow {
             matcher: self.start.clone().ending_with(ends.clone()),
             tokenizer: tokenizer.clone(),
             metrics: metrics.clone(),
             drawn: None,
+            words,
+            note: None,
+            no_call: None,
             thinking: think_end.filter(|_| thinking).map(|end| {
                 // Nothing but its end leads out of the reasoning: a token that ends the answer
                 // would leave it without its form, and `<tool_call>` begins a call that nothing
                 // holds to one.
-                let v = tokenizer.vocabulary();
                 let mut mask = TokenMask::before(v.ordinary(), v.size());
                 mask.allow(end);
                 (end, Arc::new(mask))
@@ -363,12 +443,54 @@ impl Form {
     }
 }
 
+/// The words before calls or JSON.
+///
+/// Which of the two an answer is only the model knows, and it shows late: it likes to say what it
+/// is about to do before it calls a tool, and an answer begins with words too. A form right after
+/// the reasoning would let neither come, and what is left to the model there is mostly a call, also
+/// where it has nothing left to look up. So it writes as it likes, until
+///
+/// - `<tool_call>`: the words are what it says before the call, and the calls follow their form.
+/// - the end of its answer. That is not taken: a `</think>` comes
+///   [instead](rllm_runtime::steer::Steer::instead), so that the words read as reasoning, to the
+///   model and to the client, then a [`Note`], and then the JSON.
+/// - the first letters of JSON ([`JSON_BEGINS`]): it would only write it twice, so `</think>` is
+///   next, and the letters are dropped.
+///
+/// A limit of the reasoning (`thinking_token_budget`) does not count these words: it ends what the
+/// model thinks before them, and they are as long as an answer is.
+struct Words {
+    /// `<tool_call>` and `</think>`.
+    call: u32,
+    turn: u32,
+    ends: Arc<[u32]>,
+    note: Arc<[u32]>,
+    /// Ordinary tokens, `call` and `ends`.
+    mask: Arc<TokenMask>,
+    /// `turn` alone.
+    only: Arc<TokenMask>,
+    /// Their first bytes after the blanks, as long as they may still be how JSON begins.
+    first: Option<Vec<u8>>,
+    /// They began as JSON does: `turn` is next.
+    over: bool,
+}
+
+/// How the JSON of an answer begins that nothing holds to a form, perhaps in a block of code. Not
+/// `[` or `"`, with which words begin too: such JSON is written twice, the first one as reasoning.
+pub(crate) const JSON_BEGINS: [&str; 2] = ["{", "```"];
+
 /// One answer on its way through its form, on the engine thread.
 pub(crate) struct Follow {
     matcher: Matcher,
     tokenizer: Arc<Tokenizer>,
     /// While the answer reasons: the token that ends it, and what may come before.
     thinking: Option<(u32, Arc<TokenMask>)>,
+    /// After that, until the model has chosen between calls and JSON.
+    words: Option<Words>,
+    /// The model chose JSON: the tokens of the [`Note`] and how many of them came, until all have.
+    note: Option<(Arc<[u32]>, usize)>,
+    /// The model chose JSON: this `<tool_call>` may not come first any more.
+    no_call: Option<u32>,
     /// The last token, until it is followed.
     drawn: Option<u32>,
     metrics: Arc<Metrics>,
@@ -395,17 +517,47 @@ impl Follow {
         if let Some((_, mask)) = &self.thinking {
             return Ok(mask.clone());
         }
+        if let Some(words) = &self.words {
+            return Ok(match words.over {
+                true => words.only.clone(),
+                false => words.mask.clone(),
+            });
+        }
+        if let Some((note, at)) = &self.note {
+            let mut only = TokenMask::none(self.tokenizer.vocab_size());
+            only.allow(note[*at]);
+            return Ok(Arc::new(only));
+        }
         if let Some(id) = self.drawn.take() {
             let invalid = |e: rllm_text::Error| RuntimeError::Invalid(e.0);
             let bytes = self.tokenizer.token_bytes(id).map_err(invalid)?;
             self.matcher.follow(id, bytes, work).map_err(invalid)?;
         }
-        Ok(self.matcher.mask(work))
+        let mask = self.matcher.mask(work);
+        Ok(match self.no_call.take() {
+            None => mask,
+            Some(call) => {
+                let mut mask = Arc::unwrap_or_clone(mask);
+                mask.forbid(call);
+                Arc::new(mask)
+            }
+        })
+    }
+
+    /// [`rllm_runtime::steer::Steer::instead`] of the draw that [`Self::allowed`] is for.
+    pub fn instead(&self) -> Option<(Arc<[u32]>, u32)> {
+        let words = self.words.as_ref().filter(|_| self.thinking.is_none())?;
+        Some((words.ends.clone(), words.turn))
     }
 
     /// Whether [`Self::allowed`] has to look for its mask.
     pub fn works(&self) -> bool {
-        self.thinking.is_none()
+        self.thinking.is_none() && self.words.is_none() && self.note.is_none()
+    }
+
+    /// Whether the next token is one of the [`Note`], which the model has no say in.
+    pub fn notes(&self) -> bool {
+        self.note.is_some()
     }
 
     /// The token that was drawn, one after each [`Self::allowed`].
@@ -413,7 +565,32 @@ impl Follow {
         match self.thinking {
             Some((end, _)) if id == end => self.thinking = None,
             Some(_) => {}
+            None if self.words.as_ref().is_some_and(|words| id == words.turn) => {
+                if let Some(words) = self.words.take() {
+                    self.no_call = Some(words.call);
+                    self.note = Some((words.note, 0)).filter(|(note, _)| !note.is_empty());
+                }
+            }
+            None if self.words.as_ref().is_some_and(|words| id != words.call) => {
+                let text = self.tokenizer.token_bytes(id).unwrap_or_default();
+                if let Some(words) = &mut self.words
+                    && let Some(first) = &mut words.first
+                {
+                    first.extend_from_slice(text);
+                    let start = String::from_utf8_lossy(first);
+                    let start = start.trim_start_matches(is_space);
+                    words.over = JSON_BEGINS.iter().any(|begin| start.starts_with(begin));
+                    if words.over || !JSON_BEGINS.iter().any(|begin| begin.starts_with(start)) {
+                        words.first = None;
+                    }
+                }
+            }
+            None if self.note.is_some() => {
+                self.note = self.note.take().map(|(note, at)| (note, at + 1));
+                self.note = self.note.take().filter(|(note, at)| *at < note.len());
+            }
             None => {
+                self.words = None;
                 let before = self.drawn.replace(id);
                 debug_assert!(before.is_none(), "a token was drawn without a mask");
             }
@@ -425,7 +602,8 @@ impl Follow {
 mod tests {
     use super::*;
     use crate::extras::{Extras, Steering};
-    use rllm_runtime::steer::Guide;
+    use rllm_runtime::steer::{Guide, WORK};
+    use rllm_text::scores::{Penalties, Penalty};
     use serde_json::json;
     use std::path::Path;
 
@@ -443,6 +621,7 @@ mod tests {
         let grammar = Grammar::json_schema(&json!({"type": "integer"})).unwrap();
         let form = Form {
             start: Matcher::ready(Arc::new(grammar), tokenizer.vocabulary().clone()),
+            either: None,
         };
         let guide = |inside: Option<bool>, logprobs: Option<usize>, thinking: Option<usize>| {
             let ends: Arc<[u32]> = Arc::new([]);
@@ -473,5 +652,151 @@ mod tests {
         inside.drawn(close).unwrap();
         assert!(inside.works());
         assert!(guide(Some(false), Some(3), None).works());
+    }
+
+    /// Calls or JSON: the model writes until it calls or wants to end, and only then has a form.
+    #[test]
+    fn with_calls_and_json_the_model_writes_until_it_chooses() {
+        let Some(dir) = std::env::var_os("RLLM_TOKENIZER") else {
+            eprintln!("skipped: RLLM_TOKENIZER is not set");
+            return;
+        };
+        let tokenizer = Arc::new(Tokenizer::load(Path::new(&dir)).unwrap());
+        let special = |name| tokenizer.special(name).unwrap();
+        let (close, call) = (special("</think>"), special("<tool_call>"));
+        let ends: Arc<[u32]> = [special("<|im_end|>"), special("<|endoftext|>")].into();
+        let tools = [json!({"type": "function", "function": {"name": "now"}})];
+        let calls = Calls {
+            tools: &tools,
+            only: None,
+            many: true,
+            tokens: CallTokens {
+                open: call,
+                close: special("</tool_call>"),
+            },
+            beside: None,
+        };
+        let schema = json!({"type": "object", "required": ["a"], "additionalProperties": false,
+            "properties": {"a": {"type": "integer"}}});
+        let (grammar, _) = calls.grammar(Some(&schema)).unwrap();
+        let form = Form {
+            start: Matcher::ready(Arc::new(grammar), tokenizer.vocabulary().clone()),
+            either: Some(Either {
+                call,
+                note: Note::new(&tokenizer, &schema, 3000),
+            }),
+        };
+        let note = form.either().unwrap().clone();
+        let text = tokenizer.decode(&note.tokens).unwrap();
+        assert!(text.contains(&schema.to_string()) && text.len() == note.bytes);
+        // The schema comes after the choice, and nothing else can.
+        let read = |follow: &mut Follow| {
+            for &id in &*note.tokens {
+                assert!(follow.notes() && !follow.works() && follow.instead().is_none());
+                assert_eq!(
+                    follow
+                        .allowed(&mut WORK.clone())
+                        .unwrap()
+                        .ids()
+                        .collect::<Vec<_>>(),
+                    [id]
+                );
+                follow.drawn(id);
+            }
+            assert!(!follow.notes());
+        };
+        let long = json!({"type": "object", "description": "a b ".repeat(2000)});
+        assert_eq!(Note::new(&tokenizer, &long, 1 << 20).tokens.len(), 0);
+        let most = 4 * note.tokens.len();
+        for (max_tokens, len) in [(most, note.tokens.len()), (most - 1, 0), (1, 0)] {
+            assert_eq!(Note::new(&tokenizer, &schema, max_tokens).tokens.len(), len);
+        }
+        let metrics = Arc::new(Metrics::default());
+        // What the model did not write is not held against it when it does.
+        let penalty = Penalty {
+            frequency: 1.,
+            ..Penalty::NONE
+        };
+        let size = tokenizer.vocab_size();
+        let follow = form.follow(&tokenizer, &ends, false, &metrics);
+        let penalties = Penalties::new(penalty, &[], size);
+        let extras = Extras::default();
+        let mut guide =
+            Steering::new(Some(follow), Some(penalties), extras, &[], &tokenizer).unwrap();
+        let written = tokenizer.encode("{\"a\": 5}", false).unwrap();
+        for &id in [close].iter().chain(&*note.tokens).chain(&written) {
+            let steer = guide.steer(&mut WORK.clone()).unwrap();
+            assert!(id == close || steer.allowed.unwrap().allows(id));
+            guide.drawn(id).unwrap();
+        }
+        let mut row = vec![0.; size];
+        let steer = guide.steer(&mut WORK.clone()).unwrap();
+        steer.penalties.unwrap().borrow().apply(&mut row);
+        let mut came: Vec<u32> = written.iter().copied().chain([close]).collect();
+        came.sort_unstable();
+        came.dedup();
+        let counted = (0..size as u32).filter(|&id| row[id as usize] != 0.);
+        assert_eq!(counted.collect::<Vec<_>>(), came);
+        let mask = |follow: &mut Follow| follow.allowed(&mut WORK.clone()).unwrap();
+        let write = |follow: &mut Follow, text: &str| {
+            for id in tokenizer.encode(text, false).unwrap() {
+                assert!(mask(follow).allows(id), "{text:?}");
+                follow.drawn(id);
+            }
+        };
+        let begun = |thinking: bool, text: &str| {
+            let mut follow = form.follow(&tokenizer, &ends, thinking, &metrics);
+            if thinking {
+                write(&mut follow, "Hm.");
+                let now = mask(&mut follow);
+                assert!(now.allows(close) && !now.allows(call) && !now.allows(ends[0]));
+                assert_eq!(follow.instead(), None);
+                follow.drawn(close);
+            }
+            write(&mut follow, text);
+            follow
+        };
+        for thinking in [true, false] {
+            for text in ["", "\n\n", "\n\nI look at {it}.\n\n"] {
+                // It calls: from there on the form of a call, and the end is the end.
+                let mut follow = begun(thinking, text);
+                let now = mask(&mut follow);
+                assert!(now.allows(call) && now.allows(ends[0]) && now.allows(ends[1]));
+                assert!(!now.allows(close) && !follow.works());
+                assert_eq!(follow.instead(), Some((ends.clone(), close)));
+                follow.drawn(call);
+                assert!(follow.works() && follow.instead().is_none());
+                write(&mut follow, "\n<function=now>\n</function>\n");
+                assert_eq!(
+                    mask(&mut follow).ids().collect::<Vec<_>>(),
+                    [special("</tool_call>")]
+                );
+                follow.drawn(special("</tool_call>"));
+                assert!(mask(&mut follow).allows(call) && mask(&mut follow).allows(ends[0]));
+
+                // It wants to end: the JSON, and no call any more.
+                let mut follow = begun(thinking, text);
+                follow.drawn(close);
+                read(&mut follow);
+                assert!(follow.works() && follow.instead().is_none());
+                let first = mask(&mut follow);
+                assert!(!first.is_empty() && !first.allows(call) && !first.allows(ends[0]));
+                write(&mut follow, "{\"a\": 5}");
+                assert!(mask(&mut follow).allows(ends[0]) && !mask(&mut follow).allows(call));
+            }
+            // The JSON as the model writes it without a form is not written to its end.
+            for text in ["{", "\n\n```", "\u{3000}```", "\n`", "\n\n[1]"] {
+                let mut follow = begun(thinking, text);
+                if text.ends_with(['`', ']']) && !text.ends_with("```") {
+                    // Not yet, or never.
+                    assert!(mask(&mut follow).allows(call), "{text:?}");
+                    continue;
+                }
+                assert_eq!(mask(&mut follow).ids().collect::<Vec<_>>(), [close]);
+                follow.drawn(close);
+                read(&mut follow);
+                write(&mut follow, "{\"a\": 5}");
+            }
+        }
     }
 }

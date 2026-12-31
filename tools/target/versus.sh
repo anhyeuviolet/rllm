@@ -14,7 +14,12 @@
 #   RLLM_ORDER              default "rllm vllm vllm rllm". With the nightly image as a third:
 #                           "rllm vllm nightly nightly vllm rllm". Each engine twice, or nothing can win.
 #                           `arrival` is rllm with --read-order arrival, for the case `waiting`. `other` is the rllm of the
-#                           image RLLM_OTHER_IMAGE (rllm-service.sh build), with the same flags: two versions side by side
+#                           image RLLM_OTHER_IMAGE (rllm-service.sh build), with the same flags: two versions side by side.
+#                           Each rllm gets its --read-order written out, so that ran-*.json says what ran: `rllm` the default
+#                           of this tree, `other` short, the default before `between`, which an older image does not know. To
+#                           run both with one order, put it into RLLM_SERVER_FLAGS: then nothing is added to either.
+#                           An older binary run as `rllm` (RLLM_IMAGE, RLLM_BINARY_IN_IMAGE) may not know the default of this
+#                           tree and end at once: it needs --read-order short in RLLM_SERVER_FLAGS
 #   RLLM_SERVER_FLAGS       more flags of rllm-server, in one string (--mtp when there is one)
 #   RLLM_VLLM_FLAGS         more flags of both vLLM, in one string
 #   RLLM_VLLM_IMAGE, RLLM_NIGHTLY_IMAGE   default vllm/vllm-openai:qwen4, and the nightly named below
@@ -62,6 +67,10 @@ for flag in "${rllm_more[@]}"; do
     case $flag in --self-check | --self-check=* | --write-self-check | --write-self-check=* | --no-self-check) self_check=1 ;; esac
 done
 if [[ -z $self_check ]]; then rllm_more+=(--no-self-check); fi
+own_order=
+for flag in "${rllm_more[@]}"; do
+    case $flag in --read-order | --read-order=*) own_order=1 ;; esac
+done
 read -ra vllm_more <<< "${RLLM_VLLM_FLAGS:-}"
 # vLLM as it was tuned for these two cards on 2026-12-22. Host, port, model name and
 # --trust-remote-code are those of r6.sh.
@@ -73,7 +82,13 @@ vllm_flags=(serve /ckpt --host 127.0.0.1 --port 8082 --served-model-name qwen4-3
     --reasoning-parser qwen4 --tool-call-parser qwen4 --enable-auto-tool-choice
     --override-generation-config '{"min_p": 0.05}' --limit-mm-per-prompt '{"image":1,"video":0}' "${vllm_more[@]}")
 rllm_flags=(--listen 127.0.0.1:8082 --gpu "$card" "${rllm_more[@]}")
+# The last --read-order counts.
 arrival_flags=("${rllm_flags[@]}" --read-order arrival)
+other_flags=("${rllm_flags[@]}")
+if [[ -z $own_order ]]; then
+    rllm_flags+=(--read-order short)
+    other_flags+=(--read-order short)
+fi
 ours() { [[ $1 == rllm || $1 == arrival || $1 == other ]]; }
 other_image=${RLLM_OTHER_IMAGE:-}
 if [[ " ${order[*]} " == *' other '* && -z $other_image ]]; then echo 'RLLM_ORDER has other: say its image in RLLM_OTHER_IMAGE' >&2; exit 2; fi
@@ -138,7 +153,7 @@ print(json.dumps(dict(engine=sys.argv[1], image=sys.argv[2], image_id=sys.argv[3
 ran rllm "${rllm_flags[@]}" > "$out/ran-rllm.json"
 ran vllm "${vllm_flags[@]}" > "$out/ran-vllm.json"
 if [[ " ${order[*]} " == *' arrival '* ]]; then ran arrival "${arrival_flags[@]}" > "$out/ran-arrival.json"; fi
-if [[ " ${order[*]} " == *' other '* ]]; then ran other "${rllm_flags[@]}" > "$out/ran-other.json"; fi
+if [[ " ${order[*]} " == *' other '* ]]; then ran other "${other_flags[@]}" > "$out/ran-other.json"; fi
 if [[ " ${order[*]} " == *' nightly '* ]]; then ran nightly "${vllm_flags[@]}" > "$out/ran-nightly.json"; fi
 
 nvidia-smi --query-gpu=timestamp,uuid,memory.used,temperature.gpu,clocks.sm,power.draw --format=csv,noheader,nounits -l 1 \
@@ -161,6 +176,7 @@ for i in "${!order[@]}"; do
     if ours "$engine"; then
         flags=("${rllm_flags[@]}")
         if [[ $engine == arrival ]]; then flags=("${arrival_flags[@]}"); fi
+        if [[ $engine == other ]]; then flags=("${other_flags[@]}"); fi
         "${base[@]}" --gpus all -v rllm-target:/target:ro -v "$manifest:/manifest:ro" --entrypoint "$(binary_of "$engine")" "$(image_of "$engine")" \
             /ckpt /manifest "${flags[@]}" 9>&- > /dev/null
     else

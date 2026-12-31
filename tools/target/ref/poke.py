@@ -329,6 +329,8 @@ def value(parsed, name, why=None):
         return sum(value(parsed, name, w) for w in fm.REASONS)
     labels = () if why is None else (("why", why),)
     if (name, labels) not in parsed:
+        if why in fm.ADDED:
+            return 0
         suffix = "" if why is None else f'{{why="{why}"}}'
         raise MissingMetric(f"{name}{suffix} not in /metrics")
     return parsed[name, labels]

@@ -14,10 +14,14 @@ TURNS.json the conversation that multi_turn.py --replay sent, with nothing cache
 - with cached tokens                                   front_prompts_total when the rest goes through
                                                        the pipe (seeding, R chunks or more),
                                                        passed_by{why="restored_short"} when not
+- read between two chunks of another prompt, without   passed_by{why="between"}, whatever it would have
+  the header (rllm-server --read-order between)        been alone
 
 R is the threshold of seeding that the runtime holds. With --rest-chunks R the restored
 requests are counted exactly; without it any split between the two is taken, and that is said.
-dead must not grow: no request here spoils the front. A prompt that the peer card refused for want
+The tools do not know which of their requests went between: so many may be missing from the other
+counts, but no more than the engine says it read between (rllm:prompts_read_between_total, which also
+counts those that were off the front anyway). dead must not grow: no request here spoils the front. A prompt that the peer card refused for want
 of room counts with those that were to go through the pipe, and is said. Exit code 1
 with what differs.
 
@@ -41,7 +45,12 @@ BLOCK = 2048
 PROMPTS = "rllm:front_prompts_total"
 PASSED = "rllm:front_passed_by_total"
 # PassedBy::ALL of crates/rllm-runtime/src/model/front.rs, in its order.
-REASONS = ("short", "restored_short", "refused", "dead", "off", "cancelled", "reviving")
+REASONS = ("short", "restored_short", "refused", "dead", "off", "cancelled", "reviving", "between")
+# Those that a server from before them has no line for. It passes no prompt by for such a reason, so a line
+# that is not there says 0. A line of any other reason has to be there.
+ADDED = ("between",)
+# What the engine itself counts of them. A server without this line read none.
+BETWEEN = "rllm:prompts_read_between_total"
 # FrontState::ALL of the same file.
 STATE = "rllm:front_state"
 STATES = ("live", "off", "absent", "busy", "too_small", "failed", "dead", "hung", "reviving")
@@ -128,6 +137,10 @@ def check(before, after, rows, rest_chunks=None, state="live", listed=True, requ
     unknown = sorted(set(reasons) - set(REASONS), key=str)
     if unknown:
         wrong.append(f"reasons that this file does not name: {unknown}")
+    # Or any prompt that the front should have had could pass for one read between.
+    if reasons.get("between", 0) > grown(BETWEEN):
+        wrong.append(f"passed_by between {reasons['between']:g}, but the engine read {grown(BETWEEN):g} between "
+                     f"({BETWEEN})")
     piped = grown(PROMPTS)
     front = piped + sum(reasons.values())
     if requests is not None:
@@ -179,10 +192,18 @@ def check(before, after, rows, rest_chunks=None, state="live", listed=True, requ
         wrong.append(f"{piped:g} prompts through the pipe and {sum(reasons.values()):g} past it, "
                      f"{len(rows)} requests sent")
     # The tools of speed cancel nothing and kill no front.
-    for why, want in (("off", off), ("short", short), ("dead", 0), ("cancelled", 0), ("reviving", 0)):
+    for why, want in (("off", off), ("dead", 0), ("cancelled", 0), ("reviving", 0)):
         if reasons.get(why, 0) != want:
             wrong.append(f"passed_by {why} {reasons.get(why, 0):g}, expected {want}")
-    # The peer card may refuse a prompt for want of room (plan 3.3) and stay alive: that prompt was
+    # Those read between two chunks of another are missing from the counts below: first from the short
+    # ones, and what is left of them (`longer`) from those that were to go through the pipe or restored.
+    between = reasons.get("between", 0)
+    missing = short - reasons.get("short", 0)
+    if not 0 <= missing <= between:
+        wrong.append(f"passed_by short {reasons.get('short', 0):g}, expected {short}"
+                     + (f" less at most {between:g} read between" if between else ""))
+    longer = between - min(max(missing, 0), between)
+    # The peer card may refuse a prompt for want of room and stay alive: that prompt was
     # one to go through the pipe, and reads on one card instead.
     refused = reasons.get("refused", 0)
     if refused:
@@ -192,14 +213,15 @@ def check(before, after, rows, rest_chunks=None, state="live", listed=True, requ
     if rest_chunks is None:
         print(f"FRONT METRICS the threshold of seeding was not given: {seeded:g} of {len(restored)} restored "
               f"requests through the pipe is taken if it lies between 0 and {len(eligible)}")
-        if not 0 <= seeded <= len(eligible):
+        if not -longer <= seeded <= len(eligible):
             wrong.append(f"{piped:g} prompts through the pipe, {fresh} fresh long ones and at most "
                          f"{len(eligible)} restored ones expected")
-    elif seeded != len(eligible):
-        wrong.append(f"{piped:g} prompts through the pipe, expected {fresh} fresh and {len(eligible)} restored")
-    if reasons.get("restored_short", 0) != len(restored) - max(seeded, 0):
+    elif not len(eligible) - longer <= seeded <= len(eligible):
+        wrong.append(f"{piped:g} prompts through the pipe, expected {fresh} fresh and {len(eligible)} restored"
+                     + (f" less at most {longer:g} read between" if longer else ""))
+    if reasons.get("restored_short", 0) != len(restored) - max(seeded + longer, 0):
         wrong.append(f"passed_by restored_short {reasons.get('restored_short', 0):g}, expected "
-                     f"{len(restored) - max(seeded, 0)}")
+                     f"{len(restored) - max(seeded + longer, 0):g}")
     if end.get(("rllm:front_up", ())) != 1:
         wrong.append(f"rllm:front_up is {end.get(('rllm:front_up', ()))} at the end")
     return wrong

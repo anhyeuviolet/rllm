@@ -25,7 +25,7 @@ at most 200 ms and at most 5 ms more. When the runs without the pipe are more th
 separate run of the same case (--alone, the batch log of a server on one card, the same day), the
 base has drifted: it is said, and every figure is held to the better of the two. The time to the
 first token of every session by its number is still printed, as information only: the engine
-reads one prompt at a time, in an order that changes between runs,
+reads prompts of about one length one after another, in an order that changes between runs,
 so a session number is no place in the queue. `--sent FILE`
 adds a line for every request to FILE, as speed.py does, for front_metrics.py.
 
@@ -390,8 +390,9 @@ def pair_report(path, alone):
     else:
         base = off
     missed = []
-    # The engine reads one prompt at a time, in an order that changes from run to run: the time to
-    # the first token is that of a place in the queue, compared place by place. Every round first, as information; the medians are judged.
+    # The engine reads prompts of about one length one after another, in an order that changes from run
+    # to run: the time to the first token is that of a place in the queue, compared place by place. Every
+    # round first, as information; the medians are judged.
     rounds = sorted({r["round"] for r in rows})
     for n in rounds:
         pair = {f: [r for r in by[f] if r["round"] == n] for f in ("on", "off")}

@@ -36,7 +36,7 @@ If the second card fails, the main card reads prompts alone, and the answers do 
 
 1. The server validates the request, applies the model's chat format, and tokenizes it.
 2. The engine looks up the longest matching prefix in the prefix cache and restores it.
-3. It reads the rest of the prompt in chunks. Between chunks, sessions that are already generating take their turn.
+3. It reads the rest of the prompt in chunks. Between chunks, sessions that are already generating take their turn. With `--read-order between`, a much shorter prompt can also be read there.
 4. It then generates in rounds. Every round takes one step for all running sessions together.
 5. Tokens return to the server thread, which decodes them into text, reasoning, and tool calls, and streams them to the client.
 

@@ -25,7 +25,7 @@ from pathlib import Path
 WORDS = "một hai ba bốn năm sáu bảy tám chín mười kho sơn thùng dòng mã hàm".split()
 LABELS = 'engine="0",model_name="qwen4-35b-a3b"'
 STATES = ("live", "off", "absent", "busy", "too_small", "failed", "dead", "hung", "reviving")
-WHY = ("short", "restored_short", "refused", "dead", "off", "cancelled", "reviving")
+WHY = ("short", "restored_short", "refused", "dead", "off", "cancelled", "reviving", "between")
 
 
 class Engine:

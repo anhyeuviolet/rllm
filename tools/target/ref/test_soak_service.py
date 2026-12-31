@@ -216,7 +216,7 @@ key = E.get("NINFER_KEY")
 (S / "apps" / str(os.getpid())).write_text(f"{MAIN} {PEER}")
 port = int(args[args.index("--listen") + 1].rsplit(":", 1)[1])
 STATES = ("live", "off", "absent", "busy", "too_small", "failed", "dead", "hung", "reviving")
-REASONS = ("short", "restored_short", "refused", "dead", "off", "cancelled", "reviving")
+REASONS = ("short", "restored_short", "refused", "dead", "off", "cancelled", "reviving", "between")
 lock, counts = threading.Lock(), dict(off=0, refused=0)
 sys.path.insert(0, E["STUB_REF"])
 import stub_apiforms

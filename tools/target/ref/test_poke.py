@@ -269,6 +269,14 @@ class EachCheckMissesOnItsFault(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "not in /metrics"):
                 poke.quiet("url", limit=0)
 
+    def test_a_server_from_before_a_reason_was_added_has_none_of_it(self):
+        for case in ("cancel:1", "kill"):
+            rec = record(case)
+            for when in ("before", "after", "after_next"):
+                rec[when] = "\n".join(line for line in rec[when].splitlines() if 'why="between"' not in line)
+            self.assertEqual(poke.judge(rec, P), [])
+        self.assertEqual(poke.value(fm.parse(rec["after"]), fm.PASSED, "between"), 0)
+
     def test_missing_metrics_during_the_cancel_are_reported(self):
         sample = record("cancel:1")
         snaps = [(sample[k], True) for k in ("before", "after", "after_next")]

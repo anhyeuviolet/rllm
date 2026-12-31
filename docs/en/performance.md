@@ -55,7 +55,7 @@ Generation speeds after the three long prompts, and most other single-session ag
 ## Where rllm loses, and why
 
 - **Prompt reading order.** `rllm` finishes reading one prompt before starting the next. The first session gets its first token early and then generates slowly while the other prompts are being read, which lowers its average speed. All sessions still finish sooner in the long-prompt cases. This is a choice, not a bug.
-- **A short prompt behind a long one.** A prompt already being read is not interrupted. A 3K-token prompt sent while a 220K-token prompt was being read received its first token after 11.76 s, compared to 1.27 s with vLLM.
+- **A short prompt behind a long one.** With the default `--read-order short`, a prompt already being read is not interrupted. A 3K-token prompt sent while a 220K-token prompt was being read received its first token after 11.76 s, compared to 1.27 s with vLLM. `--read-order between` reads the short prompt between two chunks of the long one; these runs did not use it.
 - **Rounds of many rows.** With four coding agents, a round has 13 to 16 rows, and those rounds take longer than they should. In a later run with 24 rounds per case, once all prompts were read, each session generated 123 tok/s against 134 with vLLM (16K prompts) and 129 against 141 (64K), or about 0.7 s more per 1,000 tokens. This is open, and we do not know how other cards behave.
 
 ## Memory
@@ -70,6 +70,8 @@ The service configuration holds 786,432 tokens of KV cache in FP8, along with th
 RLLM_SERVER_FLAGS='--mtp --kv-pages 4110 --min-capacity 786432 --workspace-mib 512 --prefix-cache-gib 13' \
   tools/target/versus.sh GPU-UUID
 ```
+
+The 11.76 s above was measured with `--read-order short`: add that to `RLLM_SERVER_FLAGS` to repeat it.
 
 It needs Docker, both cards free, the vLLM image above, and two images built from this repository: `rllm-build:cuda13.0` and `rllm-ref:5.27.1` (see [`tools/target/ref/Dockerfile`](../../tools/target/ref/Dockerfile)). Set `RLLM_CKPT` and `RLLM_MANIFEST_DIR` to your checkpoint and manifest; the header of the script lists the other variables.
 

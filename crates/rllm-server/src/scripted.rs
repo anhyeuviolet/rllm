@@ -19,7 +19,7 @@ use std::{
     collections::VecDeque,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicUsize, Ordering::Relaxed},
+        atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed},
     },
     time::{Duration, Instant},
 };
@@ -49,6 +49,11 @@ pub struct Scripted {
     /// How long one step of each kind takes.
     pub read_time: Duration,
     pub draw_time: Duration,
+    /// From when this is set, reading takes no time: for a test that has caught the moment for
+    /// which it had to be slow.
+    pub quick: Arc<AtomicBool>,
+    /// Requests that fail to open, counted from 0 in the order they start.
+    pub fail_open: Vec<usize>,
     /// Fails the session that draws this token of the answer.
     pub fail_at: Option<usize>,
     /// Fails all sessions of this decode step, counted from 1.
@@ -156,8 +161,10 @@ impl FakeFront {
             Some(PassedBy::Reviving)
         } else if self.dead {
             Some(PassedBy::Dead)
-        } else if (!self.on && !self.warming) || !session.pipe {
+        } else if !self.on && !self.warming {
             Some(PassedBy::Off)
+        } else if session.no_pipe.is_some() {
+            session.no_pipe
         } else if cached > 0 && rest.div_ceil(chunk) < rllm_runtime::model::SEED_MIN_CHUNKS {
             Some(PassedBy::RestoredShort)
         } else if cached == 0 && rest <= 2 * chunk {
@@ -194,8 +201,8 @@ pub struct Session {
     used: usize,
     cached: usize,
     client: bool,
-    /// Whether it may go through the front, whether it went, and its chunks read through it.
-    pipe: bool,
+    /// Why it may not go through the front, if so; whether it went, and its chunks read through it.
+    no_pipe: Option<PassedBy>,
     piped: bool,
     chunks: usize,
     /// Whether its prompt is read.
@@ -286,6 +293,8 @@ impl Scripted {
             cached: 0,
             read_time: Duration::ZERO,
             draw_time: Duration::ZERO,
+            quick: Arc::default(),
+            fail_open: Vec::new(),
             fail_at: None,
             fail_step: 0,
             steps: 0,
@@ -314,7 +323,7 @@ impl Scripted {
             used: 0,
             cached: 0,
             client: false,
-            pipe: true,
+            no_pipe: None,
             piped: false,
             chunks: 0,
             read: false,
@@ -429,6 +438,12 @@ impl Runner for &mut Scripted {
         }
     }
 
+    /// As the runtime: beside one prompt that is read in part, and not while the front warms up.
+    fn between(&self) -> bool {
+        let warming = self.front.as_ref().is_some_and(|front| front.warming);
+        self.reading <= 1 && !warming
+    }
+
     fn open(
         &mut self,
         prompt: &[u32],
@@ -457,7 +472,9 @@ impl Runner for &mut Scripted {
                 front.log.push(s.piped);
             }
         }
-        std::thread::sleep(self.read_time);
+        if !self.quick.load(Relaxed) {
+            std::thread::sleep(self.read_time);
+        }
         let n = rest.len().min(self.chunk);
         self.hold(s, n);
         s.chunks += usize::from(s.piped);
@@ -507,8 +524,8 @@ impl Runner for &mut Scripted {
         Ok(())
     }
 
-    /// `one_card` keeps it off the front; `no_prefix` restores nothing and counts nowhere in the
-    /// kept prefixes, as the session of the runtime without a plan.
+    /// `one_card` keeps it off the front, and so does `between`; `no_prefix` restores nothing and
+    /// counts nowhere in the kept prefixes, as the session of the runtime without a plan.
     fn open_request(
         &mut self,
         _: u64,
@@ -517,6 +534,10 @@ impl Runner for &mut Scripted {
         _: Option<usize>,
         tokens: usize,
     ) -> Result<Opened<Session>> {
+        if self.fail_open.contains(&self.started) {
+            self.started += 1;
+            return Err(RuntimeError::Invalid("the script does not open it".into()));
+        }
         if !flags.images.is_empty() {
             let seen = (prompt.to_vec(), flags.images.clone());
             self.with_images.lock().unwrap().push(seen);
@@ -532,7 +553,11 @@ impl Runner for &mut Scripted {
         };
         session.client = true;
         session.cached = cached;
-        session.pipe = !flags.one_card;
+        session.no_pipe = if flags.one_card {
+            Some(PassedBy::Off)
+        } else {
+            flags.between.then_some(PassedBy::Between)
+        };
         if flags.no_drafts {
             self.without_drafts.fetch_add(1, Relaxed);
         }

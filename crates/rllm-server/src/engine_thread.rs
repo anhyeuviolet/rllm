@@ -103,7 +103,15 @@ impl Pulse {
     }
 }
 
-/// Steps in a row in which the model failed and nothing worked, until it counts as broken.
+/// Steps in a row in which the model failed and nothing worked, until it counts as broken and the
+/// server ends: better none than one that answers everybody with an error and says it is well. A
+/// chunk that was read is no proof that it works: a model may read and never draw.
+///
+/// A prompt that goes between two chunks of another and fails before its first token is not one of
+/// these. The other one is read on, and fails itself if the model is broken, so the server must not
+/// end for it. But the fault may be in the way that only such prompts are read, and then each of
+/// them would fail for ever beside a server that says it is well. So they have a count of their own,
+/// and at the same number in a row nobody goes between any more ([`Worker::failed_between`]).
 const FAILURES: usize = 3;
 /// How often the numbers of the kept prefixes are read while nothing starts or ends. That walks
 /// through all that is kept, so not after every step.
@@ -450,6 +458,8 @@ impl Worker {
     pub fn run<R: Runner + Pipe>(self, runner: R) -> Result<(), String> {
         let mut engine = Engine::new(Served::new(runner, self.metrics.clone()), self.queue);
         engine.set_read_order(self.order);
+        let between = self.order == ReadOrder::Between;
+        self.metrics.may_between.store(between, Relaxed);
         let mut live: Vec<Live> = Vec::new();
         // Requests that wait for the vectors of their images, in the order they came.
         let mut pending: Vec<Pending> = Vec::new();
@@ -509,7 +519,12 @@ impl Worker {
                         let ended = !events.is_empty();
                         for event in events {
                             worked |= matches!(event, Event::Done { .. });
-                            failed = self.report(event, &mut live).or(failed);
+                            let between = matches!(event, Event::Failed { id, .. }
+                                if engine.runner().unread_between(id));
+                            match self.report(event, &mut live) {
+                                Some(why) if between => self.failed_between(&mut engine, &why),
+                                why => failed = why.or(failed),
+                            }
                         }
                         if ended {
                             engine
@@ -1067,6 +1082,21 @@ impl Worker {
         }
     }
 
+    /// A prompt between two chunks of another failed before its first token. After [`FAILURES`] of
+    /// them in a row the server goes on as with `--read-order short`, until it is started again.
+    fn failed_between<R: Runner + Pipe>(&self, engine: &mut Engine<'_, Served<R>>, why: &str) {
+        if engine.runner_mut().failed_between() < FAILURES {
+            return;
+        }
+        engine.set_read_order(ReadOrder::Short);
+        self.metrics.may_between.store(false, Relaxed);
+        eprintln!(
+            "no prompt is read between two chunks of another any more, as with --read-order short, \
+             until the server is started again: {FAILURES} such prompts in a row failed before their \
+             first token, the last one with: {why}"
+        );
+    }
+
     /// Counts and logs a request that has ended. Never any of its text.
     fn close(&self, request: &Live, how: &str, counter: &AtomicU64) {
         let out = request.outbox.borrow();
@@ -1100,6 +1130,7 @@ impl Worker {
         self.metrics.waiting.store((all - running) as u64, Relaxed);
         let passes = engine.passes();
         self.metrics.ahead.store(passes.ahead, Relaxed);
+        self.metrics.between.store(passes.between, Relaxed);
         let longest = u64::try_from(passes.longest.as_nanos()).unwrap_or(u64::MAX);
         self.metrics.held_up_nanos.store(longest, Relaxed);
         let pages = engine.runner().kv_pages();

@@ -180,8 +180,11 @@ MIB = 2 ** 20
 # ---- The rules, written before the first run.
 # Rule 1: the store reaches 95% of its cap and drops old blocks; at least 100 restores then seeded,
 # 100 cuts, 50 runs of four sessions at once. A restored prompt is seeded from this many chunks of
-# its rest (SEED_MIN_CHUNKS, crates/rllm-runtime/src/model/front.rs:461).
+# its rest (SEED_MIN_CHUNKS, crates/rllm-runtime/src/model/front.rs).
 STORE_FULL = 0.95
+# A turn that is read between two chunks of another prompt (--read-order between) is read on the main card and seeds
+# nothing. In a soak of 24 hours on the reference machine, before that order, 21% of the 12,238 turns with such a rest
+# waited behind another prompt and were short enough to go between: about a fifth of the count at most.
 LEAST_SEEDED = 100
 LEAST_CUT = 100
 LEAST_FOUR = 50
@@ -1552,6 +1555,9 @@ def rule1(run, r):
     r.say(f"restored and seeded {seeded} (agent turns with a rest of {SEED_MIN_CHUNKS} chunks or more: "
           f"{eligible}; {notes}), at least {LEAST_SEEDED}; cut {cut}, at least {LEAST_CUT}; four "
           f"sessions at once {fours}, at least {LEAST_FOUR}")
+    between = read_between(run)
+    if between:
+        r.say(f"{between:.0f} prompts of all streams were read between two chunks of another: a turn among them seeds nothing")
     for got, least, what in ((seeded, LEAST_SEEDED, "restores then seeded"),
                              (fours, LEAST_FOUR, "runs of four sessions")):
         if got < least:
@@ -1565,6 +1571,12 @@ def rule1(run, r):
     r.say(f"the load ran {ran:.0f} s of {planned} ({run.info.get('ended', 'no end written')})")
     if planned and end < start + LEAST_LENGTH * planned:
         r.short(f"the load ran {ran:.0f} s of {planned}")
+
+
+def read_between(run):
+    """How many prompts the engine read between two chunks of another in the run, None without the counter."""
+    n = [v for _, v in run.series(front_metrics.BETWEEN) if v is not None]
+    return n[-1] - n[0] if n else None
 
 
 def cut_counts(requests, grew):
@@ -1742,7 +1754,7 @@ def front_counts(run, r):
             return
         n = value(m, front_metrics.PROMPTS)
         reasons = [v for (name, _), v in m.items() if name == PASSED]
-        if n is None or any(passed(why) not in m for why in front_metrics.REASONS):
+        if n is None or any(passed(why) not in m for why in front_metrics.REASONS if why not in front_metrics.ADDED):
             r.unjudged(f"PIPE COUNT {where}: missing front_prompts_total or passed_by")
             return
         if n + sum(reasons) != sent:
@@ -1791,6 +1803,8 @@ def front_counts(run, r):
     check("end", m, start + len(times) + end)
     tokens = value(m, "rllm:front_tokens_total")
     past = {why: value(m, "rllm:front_passed_by_tokens_total", why=why) for why in front_metrics.REASONS}
+    # A server from before such a reason has no line for it.
+    past = {why: n for why, n in past.items() if n is not None or why not in front_metrics.ADDED}
     if tokens is None or None in past.values() or not tokens + sum(past.values()):
         r.say("PIPE SHARES: token shares not measured")
     else:
@@ -1831,6 +1845,12 @@ def rule4(run, r, expect, ratio):
               f"{max(FRONT_TIMES_R * ratio * n, FRONT_FLOOR):.1f})")
         if fell + refused > most:
             r.miss(f"fell_back and refused {fell + refused:g}, at most {most:.1f}")
+    # Information: what the order of reading did.
+    between, held = read_between(run), run.last("rllm:prompt_held_up_seconds_max")
+    if between is not None:
+        r.say(f"prompts read between two chunks of another: {between:.0f} ({front_metrics.BETWEEN})")
+    if held is not None:
+        r.say(f"the longest that others held one prompt up: {held:.2f} s (rllm:prompt_held_up_seconds_max)")
     if expect != "live":
         r.unjudged(f"the front is expected {expect}: rule 4 is of a live front")
     else:
@@ -2429,8 +2449,8 @@ def rule8(run, r, timeout_ms):
         r.unjudged("no gap between tokens while another session read")
         return
     # The limit of what the client sees: /v1/completions sends nothing before the first token, so
-    # when the server began to read a prompt is not known, only its send. The engine reads one
-    # prompt at a time, the oldest first, and starts the next as the last ends (engine.rs), so the
+    # when the server began to read a prompt is not known, only its send. The engine reads a chunk
+    # of some prompt in every step while one is there to read, whichever it is (engine.rs), so the
     # union of send..first token is the time some prompt read, but for the waits of a prompt for
     # room in the KV or for a slot, and the parse and the template before; those count as reading.
     r.say("reading is taken from the send of a prompt to its first token or cut, the client knows no more: "

@@ -55,7 +55,7 @@
 ## rllm 落后的场景与原因
 
 - **提示词读取顺序。** `rllm` 会读完一条提示词再开始读下一条。第一个会话很早就吐出了首 token，但在其他提示词读取期间它只能缓慢推进，拉低了自身的平均生成速度。不过在长提示词场景下，所有会话整体完成得依然更快。这是有意为之的调度取舍，不是 Bug。
-- **排在长提示词后面的短提示词。** 正在读取的提示词不会被中途打断。在读取一条 220K token 提示词期间发来一条 3K token 提示词，`rllm` 等了 11.76 s 才返回首 token，而 vLLM 只需 1.27 s。
+- **排在长提示词后面的短提示词。** 在默认的 `--read-order short` 下，正在读取的提示词不会被中途打断。在读取一条 220K token 提示词期间发来一条 3K token 提示词，`rllm` 等了 11.76 s 才返回首 token，而 vLLM 只需 1.27 s。`--read-order between` 会在长提示词的两个分块之间读取短提示词，这些测试没有使用它。
 - **大行数轮次。** 4 个编程 Agent 并发时，每轮包含 13 到 16 行，这些轮次的耗时比预期偏高。在之后每个场景 24 轮的测试中，所有提示词读取完毕后，每个会话的生成速度为 123 tok/s，vLLM 为 134（16K 提示词）；64K 时为 129 对 141，即每 1,000 个 token 约慢 0.7 秒。该问题尚未解决，其他显卡上的表现也未知。
 
 ## 显存占用
@@ -70,6 +70,8 @@
 RLLM_SERVER_FLAGS='--mtp --kv-pages 4110 --min-capacity 786432 --workspace-mib 512 --prefix-cache-gib 13' \
   tools/target/versus.sh GPU-UUID
 ```
+
+上文的 11.76 s 是在 `--read-order short` 下测得的；要复现它，请把这个参数加入 `RLLM_SERVER_FLAGS`。
 
 运行该脚本需要 Docker、两张空闲显卡、上述 vLLM 镜像，以及基于本仓库构建的两个镜像：`rllm-build:cuda13.0` 和 `rllm-ref:5.27.1`（见 [`tools/target/ref/Dockerfile`](../../tools/target/ref/Dockerfile)）。请将 `RLLM_CKPT` 和 `RLLM_MANIFEST_DIR` 设为你自己的检查点和清单路径；其余变量见脚本头部。
 

@@ -260,7 +260,7 @@ port = int(args[args.index("--listen") + 1].rsplit(":", 1)[1])
 main = args[args.index("--gpu") + 1] if "--gpu" in args else "GPU-11111111-main"
 PEER = "GPU-22222222-peer"
 STATES = ("live", "off", "absent", "busy", "too_small", "failed", "dead", "hung", "reviving")
-REASONS = ("short", "restored_short", "refused", "dead", "off", "cancelled", "reviving")
+REASONS = ("short", "restored_short", "refused", "dead", "off", "cancelled", "reviving", "between")
 single = "--single-gpu" in args
 state = "off" if single else os.environ.get("FAKE_STATE", "live")
 chosen = os.environ.get("FAKE_CHOSEN", PEER if state == "live" else "none")

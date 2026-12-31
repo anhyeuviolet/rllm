@@ -14,13 +14,13 @@ use rllm_runtime::{
 #[cfg(feature = "testing")]
 use rllm_runtime::{engine::RequestPoke, model::Poke};
 use rllm_text::sampler::{Random, Sampling};
+#[cfg(feature = "testing")]
+use std::sync::mpsc;
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     sync::Arc,
     time::{Duration, Instant},
 };
-#[cfg(feature = "testing")]
-use std::{collections::HashSet, sync::mpsc};
 
 /// When a request came, as the engine thread learns it.
 #[derive(Debug, Clone, Copy)]
@@ -43,6 +43,11 @@ pub struct Served<R: Runner> {
     inner: R,
     metrics: Arc<Metrics>,
     clocks: HashMap<u64, Clock>,
+    /// Requests that opened, or tried to, between two chunks of another prompt and have no first
+    /// token yet.
+    between: HashSet<u64>,
+    /// How many of such prompts failed since the last one that got its first token.
+    failed_between: usize,
     /// What the warm-ups of the server counted, which no client sent: that of start-up, as the
     /// front had counted it when the server took over, and that of every front that came back.
     base: FrontCounters,
@@ -99,6 +104,8 @@ impl<R: Runner + Pipe> Served<R> {
             inner,
             metrics,
             clocks: HashMap::new(),
+            between: HashSet::new(),
+            failed_between: 0,
             base,
             warming: None,
             queued_cancels: [0; 2],
@@ -127,6 +134,20 @@ impl<R: Runner + Pipe> Served<R> {
     /// Forgets every request but those of `live`.
     pub fn retain(&mut self, live: impl Fn(u64) -> bool) {
         self.clocks.retain(|&id, _| live(id));
+        self.between.retain(|&id| live(id));
+    }
+
+    /// Whether the request `id` went between two chunks of another prompt and has no first token
+    /// yet. True until [`Self::retain`] also for one that ended, so whoever reports its end can ask.
+    pub fn unread_between(&self, id: u64) -> bool {
+        self.between.contains(&id)
+    }
+
+    /// One of [`Self::unread_between`] failed. Returns how many did in a row, with none between them
+    /// that got its first token.
+    pub fn failed_between(&mut self) -> usize {
+        self.failed_between += 1;
+        self.failed_between
     }
 
     /// Whether the model ever had a front: then the engine thread tends it, also while it has
@@ -241,9 +262,19 @@ impl<R: Runner + Pipe> Served<R> {
         due
     }
 
-    /// What `poke` asks of the request `id`, which opens now.
+    /// What `poke` asks of the request `id`, which opens now. `between` two chunks of another prompt
+    /// it keeps off the front, so a fault of the front would hit the other: it is left out.
     #[cfg(feature = "testing")]
-    fn poked(&mut self, id: u64, poke: &RequestPoke) {
+    fn poked(&mut self, id: u64, poke: &RequestPoke, between: bool) {
+        use RequestPoke::{CancelSeed, Hang, Kill};
+        if between && matches!(poke, Kill(_) | Hang(_) | CancelSeed) {
+            eprintln!(
+                "{}: {poke:?} is left out: the prompt is read between two chunks of another, off \
+                 the front",
+                crate::request::POKE_HEADER
+            );
+            return;
+        }
         let fault = match poke {
             RequestPoke::Kill(chunk) => Some(Poke::FailAt(*chunk)),
             RequestPoke::Hang(time) => {
@@ -316,6 +347,8 @@ impl<R: Runner + Pipe> Served<R> {
     }
 }
 
+/// Every method of the trait is here. One that is left out has the default of the trait, which
+/// compiles and says that the model cannot do it.
 impl<R: Runner + Pipe> Runner for Served<R> {
     type Session = Session<R::Session>;
 
@@ -330,6 +363,9 @@ impl<R: Runner + Pipe> Runner for Served<R> {
     }
     fn pass(&mut self, next: Prompt<'_>, passed: &[Prompt<'_>]) -> bool {
         self.inner.pass(next, passed)
+    }
+    fn between(&self) -> bool {
+        self.inner.between()
     }
 
     fn open(
@@ -354,9 +390,12 @@ impl<R: Runner + Pipe> Runner for Served<R> {
             self.metrics
                 .stage(Stage::Queue, started - clock.submitted.min(started));
         }
+        if flags.between {
+            self.between.insert(id);
+        }
         #[cfg(feature = "testing")]
         if let Some(poke) = &flags.poke {
-            self.poked(id, poke);
+            self.poked(id, poke, flags.between);
         }
         let opened = self.inner.open_request(id, flags, prompt, shared, tokens);
         #[cfg(feature = "testing")]
@@ -418,6 +457,10 @@ impl<R: Runner + Pipe> Runner for Served<R> {
             }
         }
         if let Ok(Progress::Drawn(_)) = &read {
+            // From here on it fails as any other request does.
+            if self.between.remove(&s.id) {
+                self.failed_between = 0;
+            }
             self.read_all(s);
         }
         read
@@ -531,6 +574,36 @@ mod tests {
         want.passed_by_tokens[short] = 2049;
         assert_eq!(base, want);
     }
+
+    /// What the model can do between two chunks of a prompt reaches the engine through this wrapper.
+    #[test]
+    fn whether_a_prompt_may_go_between_is_what_the_model_says() {
+        use crate::scripted::{FakeFront, Scripted};
+        let read = |served: &mut Served<&mut Scripted>, s: &mut Session<_>, rest: &[u32]| {
+            served
+                .read(s, rest, &Sampling::default(), &mut Random::new(0))
+                .unwrap()
+        };
+        let mut model = Scripted::new(&tokenizer::tokenizer(), "test", 3, 100_000);
+        model.front = Some(FakeFront::new(10));
+        let mut served = Served::new(&mut model, Arc::default());
+        assert!(served.between());
+        let prompt = vec![65; 5000];
+        let open = |served: &mut Served<&mut Scripted>| {
+            let mut s = served.open(&prompt, None, prompt.len()).unwrap().session;
+            assert_eq!(read(served, &mut s, &prompt), Progress::Read(2048));
+            s
+        };
+        let first = open(&mut served);
+        assert!(served.between(), "beside one that is read");
+        let second = open(&mut served);
+        assert!(!served.between(), "two are on their way");
+        served.close(1, second);
+        assert!(served.between());
+        served.close(0, first);
+        served.inner.front.as_mut().unwrap().warming = true;
+        assert!(!served.between(), "the front warms up");
+    }
 }
 
 #[cfg(test)]
@@ -589,6 +662,35 @@ mod seed_cancel {
         assert!(engine.cancel(id));
         assert!(engine.idle());
         assert!(engine.runner_mut().cancels(Instant::now()).is_empty());
+    }
+
+    /// A prompt between two chunks of another keeps off the front, which may be at work for the
+    /// other: a fault that it asks for must not hit that one.
+    #[test]
+    fn a_fault_of_a_prompt_between_is_not_set_for_the_other() {
+        let mut model = Scripted::new(&tokenizer::tokenizer(), "test", 2, 100_000);
+        let front = FakeFront::new(10);
+        let pokes = front.pokes.clone();
+        model.front = Some(front);
+        let mut served = Served::new(&mut model, Arc::default());
+        for poke in [
+            RequestPoke::Kill(1),
+            RequestPoke::Hang(Duration::ZERO),
+            RequestPoke::CancelSeed,
+        ] {
+            for between in [true, false] {
+                let flags = RequestFlags {
+                    between,
+                    poke: Some(poke.clone()),
+                    ..RequestFlags::default()
+                };
+                let opened = served.open_request(7, &flags, &[65; 9], None, 9).unwrap();
+                let set = pokes.lock().unwrap().iter().flatten().count();
+                assert_eq!(set, usize::from(!between), "{poke:?}");
+                served.close(7, opened.session);
+                pokes.lock().unwrap().clear();
+            }
+        }
     }
 
     #[test]

@@ -8,7 +8,7 @@ use std::{
     sync::{
         Mutex, OnceLock,
         atomic::{
-            AtomicU64,
+            AtomicBool, AtomicU64,
             Ordering::{Acquire, Relaxed, Release},
             fence,
         },
@@ -30,8 +30,8 @@ pub enum Stage {
     Queue,
     /// Opening the session: the look for a kept prefix.
     Open,
-    /// Reading the prompt, steps of other requests between its chunks included, to the first
-    /// token.
+    /// Reading the prompt, to the first token. What others do between its chunks is in it: the
+    /// steps of those that draw, and the whole reading of prompts that go between.
     Read,
     FirstToken,
 }
@@ -333,10 +333,14 @@ pub struct Metrics {
     pub cancelled: AtomicU64,
     pub rejected: AtomicU64,
     pub ignored_fields: AtomicU64,
-    /// Prompts that were read ahead of one that came before them, and the longest that one prompt
-    /// waited for such others (`rllm_runtime::engine::Passes`).
+    /// Prompts that were read ahead of one that came before them and waited, those that were read
+    /// between two chunks of another, and the longest that one prompt waited or stood still for such
+    /// others (`rllm_runtime::engine::Passes`).
     pub ahead: AtomicU64,
+    pub between: AtomicU64,
     pub held_up_nanos: AtomicU64,
+    /// Whether the engine still reads prompts between two chunks of another.
+    pub may_between: AtomicBool,
     /// Requests whose answers had to have a form ([`crate::constrain`]). Shown from the first on.
     pub formed: AtomicU64,
     /// Steps in which such an answer had less to choose from than its form allows, because all of
@@ -585,13 +589,26 @@ impl Metrics {
         let name = "rllm:prompt_held_up_seconds_max";
         let _ = writeln!(
             out,
-            "# HELP {name} The longest that one prompt waited for prompts read ahead of it to be read. \
-             Its own reading is slower too while they draw; that is not in it."
+            "# HELP {name} The longest that one prompt was held up by others, all of them together: \
+             while it waited, by those read ahead of it, and while it was being read, by those read \
+             between two of its chunks. Its own reading is slower too while they draw; that is not in it."
         );
         let longest = self.held_up_nanos.load(Relaxed) as f64 / 1e9;
         let _ = write!(
             out,
             "# TYPE {name} gauge\n{name}{{engine=\"0\",model_name=\"{model}\"}} {longest}\n"
+        );
+        let name = "rllm:read_between_enabled";
+        let _ = writeln!(
+            out,
+            "# HELP {name} 1 while a short prompt may be read between two chunks of a long one, 0 \
+             with another --read-order. It goes from 1 to 0 when three such prompts in a row \
+             failed before their first token, and stays there until the server is started again."
+        );
+        let may = u64::from(self.may_between.load(Relaxed));
+        let _ = write!(
+            out,
+            "# TYPE {name} gauge\n{name}{{engine=\"0\",model_name=\"{model}\"}} {may}\n"
         );
         let mut put = |name: &str, kind: &str, value: &dyn Display| {
             let _ = write!(
@@ -617,6 +634,7 @@ impl Metrics {
             ("rllm:requests_rejected_total", "counter", &self.rejected),
             ("rllm:ignored_fields_total", "counter", &self.ignored_fields),
             ("rllm:prompts_read_ahead_total", "counter", &self.ahead),
+            ("rllm:prompts_read_between_total", "counter", &self.between),
         ] {
             put(name, kind, &value.load(Relaxed));
         }
@@ -903,6 +921,8 @@ mod tests {
             .map(|l| l.split("why=\"").nth(1).unwrap().split('"').next().unwrap())
             .collect();
         assert_eq!(labels, PassedBy::ALL.map(PassedBy::name));
+        // The tools know it by this name.
+        assert_eq!(labels.last(), Some(&"between"));
         // Every name has its type once.
         let types: Vec<&&str> = lines.iter().filter(|l| l.starts_with("# TYPE ")).collect();
         let mut names: Vec<&str> = types.iter().map(|l| l.split(' ').nth(2).unwrap()).collect();

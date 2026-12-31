@@ -39,7 +39,7 @@ BLOCK_BYTES = 22_454_272
 LOADED = 2000
 MAIN, PEER = "GPU-main", "GPU-peer"
 WATCH_PROMPT = 87_893
-REASONS = ("short", "restored_short", "refused", "dead", "off", "cancelled", "reviving")
+REASONS = ("short", "restored_short", "refused", "dead", "off", "cancelled", "reviving", "between")
 STATES = ("live", "off", "absent", "busy", "too_small", "failed", "dead", "hung", "reviving")
 
 
@@ -58,6 +58,10 @@ def metrics_text(c, state="live"):
     for why in REASONS:
         out.append(f'rllm:front_passed_by_total{{{labels},why="{why}"}} {c.get("passed_" + why, 0):.0f}')
         out.append(f'rllm:front_passed_by_tokens_total{{{labels},why="{why}"}} {c.get("tokens_" + why, 0):.0f}')
+    for name in ("prompts_read_between_total", "prompt_held_up_seconds_max"):
+        # A server from before the order of reading has neither.
+        if name in c:
+            out.append(f"rllm:{name}{{{labels}}} {c[name]:g}")
     if "images" in c:
         # A server with an image encoder (test_soak_pictures.py).
         for name, key in (("image_encoder_up", "up"), ("image_encoder_loads_total", "loads"), ("images_encoded_total", "encoded"),
@@ -1138,6 +1142,34 @@ class Review(unittest.TestCase):
         s = Soak()
         s.files["r6-start-sent.jsonl"] = ""
         self.assertEqual(s.report()[0][4].state, "NOT JUDGED")
+
+    def test_e11_prompts_between_count_and_a_server_from_before_them_is_judged(self):
+        s = Soak()
+        values = s.metrics[-1]["values"]
+        self.assertEqual(s.report()[1], 0, s.out)
+        self.assertIn("between=0.00%", s.out)
+        self.assertNotIn("read between two chunks", s.out)
+        for n, m in enumerate(s.metrics):
+            m["values"].update(prompts_read_between_total=3 + n, prompt_held_up_seconds_max=n / 1000)
+        self.assertEqual(s.report()[1], 0, s.out)
+        grew, held = len(s.metrics) - 1, (len(s.metrics) - 1) / 1000
+        self.assertIn(f"{grew} prompts of all streams were read between two chunks of another", s.out)
+        self.assertIn(f"prompts read between two chunks of another: {grew} (rllm:prompts_read_between_total)", s.out)
+        self.assertIn(f"held one prompt up: {held:.2f} s", s.out)
+        # One prompt less past the pipe for another reason, and one that was read between two chunks.
+        values.update(passed_off=values["passed_off"] - 1, passed_between=1, tokens_between=8_000_000)
+        self.assertEqual(s.report()[1], 0, s.out)
+        self.assertRegex(s.out, r"between=[1-9]")
+        values["passed_between"] = 2
+        rules, code = s.report()
+        self.assertEqual((rules[4].state, code), ("MISSED", 1))
+        # Without the lines of that reason: no prompt was passed by for it. Of another they have to be there.
+        for why, state in (("between", "OK"), ("reviving", "NOT JUDGED")):
+            with patch.dict(globals(), REASONS=tuple(w for w in REASONS if w != why)):
+                s = Soak()
+                rules, _ = s.report()
+            self.assertEqual(rules[4].state, state, s.out)
+            self.assertNotIn(f"{why}=", s.out)
 
     def test_e12_client_count(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -56,8 +56,10 @@
 | `--kv-pages N` | 所有会话的完整上下文，或显存可容纳的数量 | 所有会话共享的 2 MiB KV 缓存页数量 |
 | `--mtp` | 关闭 | 开启草稿 token 预测，输出结果保持一致 |
 | `--prefix-cache-gib N` | 16 | 前缀缓存可用的主机内存上限 |
-| `--read-order NAME` | `short` | 允许短提示词排到队列中长得多的提示词之前；`arrival` 表示严格按到达顺序处理 |
+| `--read-order NAME` | `short` | 允许短提示词排到队列中长得多的提示词之前；`between` 还允许在一条长得多的提示词读取途中，于两个分块之间读取短提示词；`arrival` 表示严格按到达顺序处理。其他提示词合计让一条长提示词多等的量约为其自身分块数的四分之一，最多约 16 个分块（每块 2,048 token） |
 | `--drain SECONDS` | 30 | 停机时等待运行中请求完成的最长时间 |
+
+如果连续三条提示词在另一条提示词的两个分块之间读取时失败，服务器会改为按 `--read-order short` 运行，直到重启：日志中会写明此事，`/metrics` 中的 `rllm:read_between_enabled` 也会从 1 变为 0。
 
 单个请求可以通过携带请求头 `x-rllm-mtp: off` 临时关闭草稿预测，方便做效果对比。
 
@@ -71,7 +73,7 @@
 
 ### 百万级上下文
 
-使用 `--context 1048576 --kv-format fp4b` 可以在 48 GB 显卡上为单个会话提供约 100 万 token 的上下文。这种 KV 缓存格式需要配套的专用自检文件（见[快速上手](getting-started.md)），并且应当设置 `--max-tokens`。该模式目前属于实验性功能，我们自己的日常服务并未开启：4-bit KV 缓存的误差比 FP8 更大，而且在读取百万级提示词期间，后到的短请求可能需要等待超过一分钟。
+使用 `--context 1048576 --kv-format fp4b` 可以在 48 GB 显卡上为单个会话提供约 100 万 token 的上下文。这种 KV 缓存格式需要配套的专用自检文件（见[快速上手](getting-started.md)），并且应当设置 `--max-tokens`。该模式目前属于实验性功能，我们自己的日常服务并未开启：4-bit KV 缓存的误差比 FP8 更大，而且在读取百万级提示词期间，后到的短请求可能需要等待超过一分钟。`--read-order between` 只能照顾最先到的几条：大约八条 3K token 的提示词就会用完 16 个分块。之后的请求要等长提示词读完，需要超过 16 个分块或没有空余容量的请求也是如此。
 
 ## 日常运维
 
@@ -81,4 +83,4 @@
 - **隐私保护。** 日志对每个请求只记录一两行统计计数和耗时，绝不记录客户端发送的文本内容。
 - **公网暴露。** 服务本身不支持 TLS，仅靠单一共享密钥鉴权，且 `/health` 和 `/metrics` 无鉴权保护。对外开放前，务必在前面加一层反向代理。
 
-`/metrics` 中值得重点关注的指标：`vllm:num_requests_running`、`vllm:num_requests_waiting`、`vllm:kv_cache_usage_perc` 和 `rllm:mtp_faults_total`。
+`/metrics` 中值得重点关注的指标：`vllm:num_requests_running`、`vllm:num_requests_waiting`、`vllm:kv_cache_usage_perc` 和 `rllm:mtp_faults_total`。`rllm:prompts_read_ahead_total` 统计越过排队提示词的提示词数量，`rllm:prompts_read_between_total` 统计在另一条提示词的两个分块之间读取的提示词数量，`rllm:prompt_held_up_seconds_max` 则是单条提示词因此被耽搁的最长时间。

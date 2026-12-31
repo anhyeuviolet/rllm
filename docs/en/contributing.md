@@ -79,6 +79,6 @@ By submitting a change, you agree to publish it under the [MIT license](../../LI
 | Faster rounds of 13 to 16 rows | Open. About 8% less time per round would match vLLM with four coding agents (16K prompts). Measurements on other cards would help |
 | Using the second card for KV cache capacity | Wanted, not yet designed. The cards have no peer-to-peer access |
 | Mixed KV cache: FP8 for one part, 4-bit for the rest | Next in line when more capacity is needed |
-| Short requests alongside million-token prompts | They may wait for more than a minute |
+| Short requests alongside million-token prompts | Open. With `--read-order between` the first few are read in between, about eight prompts of 3K tokens. Any others may wait for more than a minute |
 | A second model | Open. Model sizes come from the configuration, but the kernels are written for Qwen4 |
 | Other cards | Unknown. Reports are welcome |

@@ -79,6 +79,6 @@ Khi gửi thay đổi, bạn đồng ý phát hành phần đóng góp đó theo
 | Tăng tốc các vòng 13 đến 16 hàng | Còn để ngỏ. Giảm khoảng 8% thời gian mỗi vòng sẽ ngang vLLM ở kịch bản bốn coding agent (prompt 16K). Rất cần số đo từ card khác |
 | Dùng card phụ để tăng dung lượng KV cache | Mong muốn làm, chưa thiết kế. Hai card không có truy cập peer-to-peer |
 | KV cache hỗn hợp: một phần FP8, phần còn lại 4-bit | Ưu tiên tiếp theo khi cần thêm dung lượng |
-| Yêu cầu ngắn chạy cùng prompt một triệu token | Hiện có thể phải chờ hơn một phút |
+| Yêu cầu ngắn chạy cùng prompt một triệu token | Còn để ngỏ. Với `--read-order between`, vài yêu cầu đầu được đọc xen giữa, khoảng tám prompt 3K token. Các yêu cầu còn lại có thể phải chờ hơn một phút |
 | Hỗ trợ mô hình thứ hai | Đang mở. Kích thước mô hình lấy từ cấu hình, nhưng các kernel hiện viết riêng cho Qwen4 |
 | Các loại card khác | Chưa rõ. Rất hoan nghênh báo cáo từ cộng đồng |

@@ -56,8 +56,10 @@ Chạy `rllm-server --help` để xem danh sách đầy đủ và mới nhất.
 | `--kv-pages N` | đủ ngữ cảnh đầy cho mọi phiên, hoặc số trang vừa với card | Số trang KV cache 2 MiB dùng chung cho mọi phiên |
 | `--mtp` | tắt | Bật đoán trước token. Câu trả lời giữ nguyên |
 | `--prefix-cache-gib N` | 16 | RAM của máy dành cho kho tiền tố (prefix cache) |
-| `--read-order NAME` | `short` | Cho phép prompt ngắn vượt lên trước các prompt dài hơn nhiều đang chờ. `arrival`: đến trước xử lý trước |
+| `--read-order NAME` | `short` | Cho phép prompt ngắn vượt lên trước các prompt dài hơn nhiều đang chờ. `between`: đọc prompt ngắn cả vào giữa hai khối của một prompt dài hơn nhiều đang đọc dở. `arrival`: đến trước xử lý trước. Tính tất cả, các prompt khác chỉ giữ một prompt dài lại khoảng một phần tư số khối của chính nó, và nhiều nhất khoảng 16 khối 2.048 token |
 | `--drain SECONDS` | 30 | Thời gian chờ các yêu cầu đang chạy hoàn tất khi tắt máy chủ |
+
+Nếu ba prompt liên tiếp bị lỗi khi đang được đọc giữa hai khối của prompt khác, máy chủ chuyển sang chạy như với `--read-order short` cho tới khi khởi động lại: việc này được ghi vào log, và `rllm:read_between_enabled` trong `/metrics` chuyển từ 1 về 0.
 
 Từng yêu cầu riêng lẻ có thể tắt đoán trước bằng header `x-rllm-mtp: off`, tiện khi cần so sánh.
 
@@ -71,7 +73,7 @@ Trên card 48 GB, cấu hình này chứa được 786.432 token KV cache ở FP
 
 ### Một triệu token
 
-`--context 1048576 --kv-format fp4b` phục vụ được một phiên tối đa khoảng một triệu token trên card 48 GB. Định dạng KV cache này cần tệp tự kiểm riêng (xem [Bắt đầu](getting-started.md)) và nên đặt thêm `--max-tokens`. Chế độ này còn ở mức thử nghiệm và đang tắt trên dịch vụ của dự án: KV cache 4-bit có sai số lớn hơn FP8, và trong lúc đọc một prompt cỡ này, yêu cầu ngắn có thể phải chờ hơn một phút.
+`--context 1048576 --kv-format fp4b` phục vụ được một phiên tối đa khoảng một triệu token trên card 48 GB. Định dạng KV cache này cần tệp tự kiểm riêng (xem [Bắt đầu](getting-started.md)) và nên đặt thêm `--max-tokens`. Chế độ này còn ở mức thử nghiệm và đang tắt trên dịch vụ của dự án: KV cache 4-bit có sai số lớn hơn FP8, và trong lúc đọc một prompt cỡ này, yêu cầu ngắn có thể phải chờ hơn một phút. `--read-order between` chỉ giúp được vài yêu cầu đầu tiên: khoảng tám prompt 3K token là dùng hết 16 khối. Các yêu cầu sau đó phải chờ đọc xong prompt dài, và yêu cầu cần hơn 16 khối hoặc không còn chỗ cũng vậy.
 
 ## Vận hành
 
@@ -81,4 +83,4 @@ Trên card 48 GB, cấu hình này chứa được 786.432 token KV cache ở FP
 - **Quyền riêng tư.** Log chỉ ghi một hai dòng mỗi yêu cầu với số liệu đếm và thời gian, không bao giờ ghi nội dung văn bản client gửi lên.
 - **Mở ra mạng ngoài.** Máy chủ không có TLS, chỉ dùng một khóa chung, còn `/health` và `/metrics` không yêu cầu xác thực. Hãy đặt reverse proxy phía trước nếu muốn mở cho người khác dùng.
 
-Các metric nên theo dõi trong `/metrics`: `vllm:num_requests_running`, `vllm:num_requests_waiting`, `vllm:kv_cache_usage_perc` và `rllm:mtp_faults_total`.
+Các metric nên theo dõi trong `/metrics`: `vllm:num_requests_running`, `vllm:num_requests_waiting`, `vllm:kv_cache_usage_perc` và `rllm:mtp_faults_total`. `rllm:prompts_read_ahead_total` đếm số prompt đã vượt lên trước các prompt đang chờ, `rllm:prompts_read_between_total` đếm số prompt được đọc giữa hai khối của prompt khác, còn `rllm:prompt_held_up_seconds_max` là thời gian dài nhất mà một prompt bị các prompt đó giữ lại.

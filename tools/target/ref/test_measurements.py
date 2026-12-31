@@ -1065,6 +1065,45 @@ class TwoCardsOverHttp(unittest.TestCase):
             self.assertEqual(code, 1, change)
             self.assertIn("FRONT METRICS MISSED", text)
 
+    def test_a_prompt_read_between_two_chunks_of_another_is_missing_from_one_other_count(self):
+        # A server from before that reason has no line for it (the test above): 0 of them.
+        before = self.metrics("from", front_up=1, front_prompts_total=0)
+        sent = self.write("sent.jsonl", [json.dumps(dict(tool="batch", front=f, prompt=p, cached=c)) for f, p, c in (
+            ("off", 90000, 0), ("on", 1000, 0), ("on", 1000, 0), ("on", 90000, 0), ("on", 9000, 0),
+            ("on", 100000, 98304), ("on", 118784, 98304))])
+
+        def check(short, piped, restored, between, *more, **engine):
+            engine = engine or dict(prompts_read_between_total=between)
+            end = self.metrics("end", **engine, front_up=1, front_prompts_total=piped, front_passed_by_total__short=short,
+                               front_passed_by_total__off=1, front_passed_by_total__restored_short=restored,
+                               front_passed_by_total__between=between)
+            return front_metrics_main("check", before, end, "--sent", sent, *more)
+
+        # Prompts that are short, through the pipe, restored and short, and between: 7 less the one with `off`.
+        for counts in ((2, 3, 1, 0), (1, 3, 1, 1), (0, 3, 1, 2), (2, 2, 1, 1), (2, 3, 0, 1), (1, 2, 1, 2), (0, 2, 0, 4)):
+            for more in ((), ("--rest-chunks", "10")):
+                code, text = check(*counts, *more)
+                self.assertEqual(code, 0, (counts, more, text))
+                self.assertIn(f"reviving=0 between={counts[3]}", text)
+        for counts, said in (((3, 3, 0, 0), "passed_by short 3, expected 2"),
+                             ((3, 2, 0, 1), "passed_by short 3, expected 2 less at most 1 read between"),
+                             ((1, 3, 1, 0), "requests sent"),
+                             ((1, 3, 2, 0), "passed_by short 1, expected 2"),
+                             ((2, 1, 2, 1), "prompts through the pipe, expected 2 fresh and 1 restored less at most 1 read between"),
+                             ((2, 4, 0, 0), "prompts through the pipe, expected 2 fresh and 1 restored")):
+            code, text = check(*counts, "--rest-chunks", "10")
+            self.assertEqual(code, 1, (counts, text))
+            self.assertIn(said, text)
+        # The engine may count more: those with `off` went between too. Fewer, or no such line at all, and
+        # prompts that the second card should have read are hidden behind this reason.
+        self.assertEqual(check(1, 3, 1, 1, prompts_read_between_total=2)[0], 0)
+        for counts in ((0, 0, 0, 6), (1, 3, 1, 1)):
+            for engine in (dict(prompts_read_between_total=counts[3] - 1), dict(prompt_held_up_seconds_max=0)):
+                code, text = check(*counts, **engine)
+                self.assertEqual(code, 1, (counts, engine, text))
+                went = engine.get("prompts_read_between_total", 0)
+                self.assertIn(f"passed_by between {counts[3]}, but the engine read {went} between", text)
+
     def fault_log(self, kind="fail", result="read", digest="ab", ms=6100.0, deadline=1000, at=None, piped=None,
                   live=0, error="the front died", token="7", steps=None):
         # As rllm-front prints a fault that fired: a failure at chunk 21 of 43, a hang at chunk 0.

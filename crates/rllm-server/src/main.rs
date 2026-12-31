@@ -46,10 +46,13 @@ rllm-server CHECKPOINT --fake [options]    a fixed answer, without a model or a 
                        bits, 0.58 times the memory of fp8 with larger errors: fp4, or fp4b, which
                        looks for the best scales. Neither is a default
   --queue N            requests that may wait, default 64
-  --read-order NAME    which prompt that waits is read next. short (default): a short one may go ahead
-                       of those that take four times as long or more. Their reading begins later by a
-                       quarter of its length and 16 chunks (2.6 s) at most, and is slower while those
-                       that went ahead draw: up to 4.8 s in all for 260K. arrival: as they came
+  --read-order NAME    which prompt is read next. short (default): of those that wait a short one may go
+                       ahead of others that take four times as long or more. Their reading begins later
+                       by about a quarter of their chunks, and about 16 chunks (2.6 s) at most, and is
+                       slower while those that went ahead draw: up to 4.8 s in all for 260K. between: as
+                       short, and a short one may also be read between two chunks of a long one that is
+                       being read, which stands still meanwhile, within the same bound; once three in a
+                       row fail so, as short for good. arrival: as they came
   --timeout SECONDS    longest time for one request, default none
   --keep-alive-secs N  a stream of /v1/chat/completions or /v1/completions that has said nothing for
                        so long says an SSE comment, which clients read over: while its prompt waits or
@@ -851,8 +854,18 @@ mod tests {
         assert!(run("c m --no-vision").unwrap().vision.off);
         assert!(run("c --fake --no-vision --queue 3").unwrap().vision.off);
         assert_eq!(run("c --fake").unwrap().order, ReadOrder::Short);
-        let back = run("c m --read-order arrival").unwrap();
-        assert_eq!(back.order, ReadOrder::Arrival);
+        for (name, order) in [
+            ("short", ReadOrder::Short),
+            ("between", ReadOrder::Between),
+            ("arrival", ReadOrder::Arrival),
+        ] {
+            let args = run(&format!("c m --read-order {name}")).unwrap();
+            assert_eq!(args.order, order);
+            assert!(
+                USAGE.contains(&format!(" {name}: "))
+                    || USAGE.contains(&format!("{name} (default): "))
+            );
+        }
         let card = |ordinal| rllm_cuda::Card {
             ordinal,
             uuid: format!("GPU-{ordinal}"),
@@ -1223,6 +1236,7 @@ mod tests {
             "c m --queue",
             "c m --read-order",
             "c m --read-order shortest",
+            "c m --read-order Between",
             "c m --timeout 0",
             "c m --keep-alive-secs",
             "c m --keep-alive-secs -1",

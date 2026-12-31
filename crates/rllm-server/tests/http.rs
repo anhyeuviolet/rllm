@@ -1503,6 +1503,21 @@ fn a_model_that_only_fails_ends_the_server() {
     }
 }
 
+/// Chunks that are read well between the failures do not hide a model that never draws a second token.
+#[test]
+fn a_model_that_reads_long_prompts_and_cannot_decode_ends_the_server() {
+    let setup = Setup {
+        context: 10_000,
+        ..Setup::default()
+    };
+    let server = Server::start(setup, |m| m.fail_at = Some(1));
+    for _ in 0..3 {
+        let long = text(json!({"prompt": vec![65; 3 * 2048]}));
+        assert_eq!(server.post(TEXT, &long).status, 500);
+    }
+    server.ended();
+}
+
 #[test]
 fn tokens_that_do_not_exist_are_a_failure_of_the_model() {
     let setup = Setup {

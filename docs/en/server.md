@@ -56,8 +56,10 @@ Run `rllm-server --help` for the complete, up-to-date list.
 | `--kv-pages N` | full contexts for all sessions, or what fits on the card | Number of 2 MiB KV cache pages shared by all sessions |
 | `--mtp` | off | Enable token drafts. Answers stay identical |
 | `--prefix-cache-gib N` | 16 | Host memory for the prefix cache |
-| `--read-order NAME` | `short` | Lets a short prompt go ahead of much longer queued prompts. `arrival`: first come, first served |
+| `--read-order NAME` | `short` | Lets a short prompt go ahead of much longer queued prompts. `between`: also reads it between two chunks of a much longer prompt that is already being read. `arrival`: first come, first served. All together, others can hold a long prompt up by about a quarter of its own chunks, and by about 16 chunks of 2,048 tokens at most |
 | `--drain SECONDS` | 30 | Time allowed for running requests to finish on shutdown |
+
+If three prompts in a row fail while being read between two chunks of another, the server goes on as with `--read-order short` until it is restarted: it says so in its log, and `rllm:read_between_enabled` in `/metrics` goes from 1 to 0.
 
 A single request can disable drafts with the `x-rllm-mtp: off` header. This is useful for comparisons.
 
@@ -71,7 +73,7 @@ On a 48 GB card, this holds 786,432 tokens of KV cache in FP8, exactly three ful
 
 ### One million tokens
 
-`--context 1048576 --kv-format fp4b` serves one session of up to about a million tokens on the 48 GB card. This KV cache format needs its own self-check file (see [Getting started](getting-started.md)), and `--max-tokens` should be set. It is experimental and turned off in our own service: 4-bit KV cache has larger errors than FP8, and while a prompt of this size is being read, a short request may wait for more than a minute.
+`--context 1048576 --kv-format fp4b` serves one session of up to about a million tokens on the 48 GB card. This KV cache format needs its own self-check file (see [Getting started](getting-started.md)), and `--max-tokens` should be set. It is experimental and turned off in our own service: 4-bit KV cache has larger errors than FP8, and while a prompt of this size is being read, a short request may wait for more than a minute. `--read-order between` spares only the first few that wait: about eight prompts of 3K tokens, which use up the 16 chunks. Later ones wait until the long prompt is read, and so does any request that needs more than 16 chunks or finds no room.
 
 ## Operation
 
@@ -81,4 +83,4 @@ On a 48 GB card, this holds 786,432 tokens of KV cache in FP8, exactly three ful
 - **Privacy.** Logs record a line or two per request with counts and timings, never the text the client sent.
 - **Exposure.** There is no TLS, only one shared key, and `/health` and `/metrics` are unauthenticated. Put a reverse proxy in front of the server before exposing it to others.
 
-Useful metrics to watch in `/metrics`: `vllm:num_requests_running`, `vllm:num_requests_waiting`, `vllm:kv_cache_usage_perc`, and `rllm:mtp_faults_total`.
+Useful metrics to watch in `/metrics`: `vllm:num_requests_running`, `vllm:num_requests_waiting`, `vllm:kv_cache_usage_perc`, and `rllm:mtp_faults_total`. `rllm:prompts_read_ahead_total` counts the prompts that went ahead of queued ones, `rllm:prompts_read_between_total` those read between two chunks of another, and `rllm:prompt_held_up_seconds_max` is the longest that one prompt was held up by them.

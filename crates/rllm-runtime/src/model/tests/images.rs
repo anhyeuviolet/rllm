@@ -219,7 +219,7 @@ fn gpu_the_tables_of_a_session_with_images_turn_by_its_positions() -> Result<()>
         assert_eq!(read, Progress::Read(BLOCK));
         // The second chunk is staged: its tables are those of its positions.
         let accel = model.accel.as_ref().expect("resident");
-        let staged = accel.staged.expect("the next chunk");
+        let staged = accel.staged.of(session.serial).expect("the next chunk");
         assert_eq!(staged.tokens, BLOCK);
         let rope = &accel.stage_pinned[staged.slot].as_slice()[STAGE_IDS_BYTES..][..BLOCK * 256];
         let want = bytes(&positions(BLOCK, BLOCK));

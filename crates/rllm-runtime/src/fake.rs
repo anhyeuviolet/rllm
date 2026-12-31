@@ -1,14 +1,14 @@
 //! A [`Runner`] without a model or a GPU, for tests of the engine and of what is built on it.
 use crate::{
     Result, RuntimeError,
-    engine::{Next, Opened, RequestFlags, Runner},
+    engine::{Next, Opened, Prompt, RequestFlags, Runner},
     governor::Text,
     model::Progress,
     steer::Steer,
 };
 use rllm_pool::{KvArray, KvLayout, KvPool, PageMapper, PoolError, Refusal};
 use rllm_text::sampler::{Random, Sampling};
-use std::time::Duration;
+use std::{cell::RefCell, time::Duration};
 
 /// Pages that exist only as numbers.
 pub struct Nothing;
@@ -63,10 +63,38 @@ pub struct Fake {
     /// Whether it heeds the guide of a request: then it draws the next allowed token after the one
     /// it would draw, and one a step. Else it refuses one, as a runner does that cannot.
     pub steers: bool,
+    /// Whether it reads a prompt between two chunks of another.
+    pub between: bool,
+    /// The prompts that begin with this token fail when they open.
+    pub fail_open: Option<u32>,
+    /// The prompts that begin with this token fail in the read after so many tokens.
+    pub fail_read: Option<(u32, u64)>,
+    /// The prompts that begin with this token may not go ahead of others that wait.
+    pub stays: Option<u32>,
+    /// The prompts that begin with this token open with so many tokens cached, whatever
+    /// [`Runner::known`] says of them.
+    pub opens_with: Option<(u32, usize)>,
+    /// Whether it says that it has no room now, whatever [`Runner::fit`] says.
+    pub tight: bool,
+    /// What the engine asked before it opened a prompt, and every opening, in order.
+    pub calls: RefCell<Vec<Call>>,
+}
+
+/// A call of the engine. A prompt is named by its first token.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Call {
+    Room(usize),
+    Fit(Vec<usize>),
+    Known(u32),
+    /// Who asked to go ahead, and whom it would pass.
+    Pass(u32, Vec<u32>),
+    Open(u32),
 }
 
 pub struct Open {
     slot: usize,
+    /// The first token of its prompt.
+    name: u32,
     tokens: u64,
     capacity: u64,
     sum: u32,
@@ -126,6 +154,22 @@ impl Fake {
             doubt: false,
             images: Vec::new(),
             steers: false,
+            between: false,
+            fail_open: None,
+            fail_read: None,
+            stays: None,
+            opens_with: None,
+            tight: false,
+            calls: RefCell::default(),
+        }
+    }
+
+    /// What it knows of a prompt with these flags.
+    fn kept(&self, prompt: &[u32], flags: &RequestFlags) -> usize {
+        let own = self.restores.iter().find(|r| r.0 == prompt[0]);
+        match flags.no_prefix {
+            true => 0,
+            false => own.map_or(self.cached, |r| r.1).min(prompt.len() - 1),
         }
     }
 
@@ -155,18 +199,28 @@ impl Fake {
 impl Runner for Fake {
     type Session = Open;
     fn room(&self, tokens: usize) -> std::result::Result<(), Refusal> {
-        self.pool.check(tokens as u64)
+        self.calls.borrow_mut().push(Call::Room(tokens));
+        match self.tight {
+            true => Err(Refusal::NotNow),
+            false => self.pool.check(tokens as u64),
+        }
     }
     fn fit(&self, tokens: &[usize]) -> usize {
+        self.calls.borrow_mut().push(Call::Fit(tokens.to_vec()));
         let tokens: Vec<u64> = tokens.iter().map(|&n| n as u64).collect();
         self.pool.fit(&tokens)
     }
     fn known(&mut self, prompt: &[u32], flags: &RequestFlags) -> usize {
-        let own = self.restores.iter().find(|r| r.0 == prompt[0]);
-        match flags.no_prefix {
-            true => 0,
-            false => own.map_or(self.cached, |r| r.1).min(prompt.len() - 1),
-        }
+        self.calls.get_mut().push(Call::Known(prompt[0]));
+        self.kept(prompt, flags)
+    }
+    fn pass(&mut self, next: Prompt<'_>, passed: &[Prompt<'_>]) -> bool {
+        let names = passed.iter().map(|p| p.0[0]).collect();
+        self.calls.get_mut().push(Call::Pass(next.0[0], names));
+        self.stays != Some(next.0[0])
+    }
+    fn between(&self) -> bool {
+        self.between
     }
     fn open(
         &mut self,
@@ -174,7 +228,12 @@ impl Runner for Fake {
         shared: Option<usize>,
         tokens: usize,
     ) -> Result<Opened<Open>> {
+        self.calls.get_mut().push(Call::Open(prompt[0]));
+        if self.fail_open == Some(prompt[0]) {
+            return Err(RuntimeError::Invalid("not opened".into()));
+        }
         let session = Open {
+            name: prompt[0],
             slot: self.pool.open(tokens as u64)?,
             tokens: 0,
             capacity: tokens as u64,
@@ -183,7 +242,8 @@ impl Runner for Fake {
         };
         self.opened.push((prompt.to_vec(), shared));
         self.images.push(Vec::new());
-        let cached = self.known(prompt, &RequestFlags::default());
+        let own = self.opens_with.filter(|o| o.0 == prompt[0]);
+        let cached = own.map_or_else(|| self.kept(prompt, &RequestFlags::default()), |o| o.1);
         Ok(Opened { session, cached })
     }
     fn open_request(
@@ -209,6 +269,9 @@ impl Runner for Fake {
         if self.stalls > 0 {
             self.stalls -= 1;
             return Ok(Progress::Read(0));
+        }
+        if self.fail_read == Some((s.name, s.tokens)) {
+            return Err(RuntimeError::Invalid("not read".into()));
         }
         let n = rest.len().min(self.chunk);
         s.tokens += n as u64;

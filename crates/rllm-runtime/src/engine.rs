@@ -3,12 +3,17 @@
 //! Requests wait in the order they came. While the model has no room for the first of them, nobody
 //! starts: a later, shorter request never takes room that an earlier one waits for. Each
 //! [`Engine::step`] draws the next slice of every request that is past its prompt, all in one step
-//! of the model, then reads one chunk of the prompt of the newest request. So a long prompt holds
-//! the others up by one chunk per slice, and only one prompt is being read at a time.
+//! of the model, then reads one chunk of one prompt. So a long prompt holds the others up by one
+//! chunk per slice.
 //!
 //! A request starts when its reading does, and only then has a slot and KV. Of those at the front of
 //! the queue that have room all together, a short prompt may be read ahead of longer ones, which
 //! are held up so by a bounded time ([`order`]).
+//!
+//! One prompt is read at a time, and it is read to its end, but for this: with
+//! [`ReadOrder::Between`] and a model that can do it, a short prompt may start between two chunks
+//! of a long one, within the same bound. It is read until it draws, and then the long one goes on.
+//! There is never more than one such prompt, so at most two are on their way.
 //!
 //! A slice is one token, or more when the model drafts: then it never goes past what `max_tokens`
 //! leaves, nor on after a token that ends the answer, and its tokens are those that one token at a
@@ -32,6 +37,7 @@ use std::{
 };
 
 mod order;
+use order::Place;
 pub use order::{Passes, ReadOrder};
 
 /// What one request asks of how it is read, from the headers of the server. The default is a
@@ -46,6 +52,10 @@ pub struct RequestFlags {
     pub no_prefix: bool,
     /// `x-rllm-mtp: off`: the answer is drawn one token a step, without drafts.
     pub no_drafts: bool,
+    /// The prompt is read between two chunks of another. Not for a client to ask: the engine sets
+    /// it when the request opens, whatever it was before. Such a prompt reads on the main card alone,
+    /// as the second one is still at work for the other.
+    pub between: bool,
     /// The images of the prompt with their vectors, in the order of their tokens.
     pub images: Vec<crate::prompt_image::PromptImage>,
     /// `x-rllm-poke`: a fault of the front for this request, for tests.
@@ -114,7 +124,10 @@ pub trait Runner {
         usize::from(tokens.first().is_some_and(|&n| self.room(n).is_ok()))
     }
     /// The tokens at the start of `prompt` that would need no computing if it opened now with
-    /// `flags`. A guess is enough: only the order of reading goes by it.
+    /// `flags`. The order of reading goes by it, and what a prompt that goes ahead is charged to
+    /// those it passes: a guess that is too high lets one go ahead that holds them up for longer than
+    /// they should be. For a prompt between two chunks of another, [`Opened::cached`] then corrects
+    /// what is charged, not that it went.
     fn known(&mut self, prompt: &[u32], flags: &RequestFlags) -> usize {
         let _ = (prompt, flags);
         0
@@ -125,6 +138,13 @@ pub trait Runner {
     fn pass(&mut self, next: Prompt<'_>, passed: &[Prompt<'_>]) -> bool {
         let _ = (next, passed);
         true
+    }
+    /// Whether this runner can read a whole prompt between two chunks of another one that is on its
+    /// way ([`ReadOrder::Between`]). If not, no prompt opens while another is being read. Asked
+    /// before every chunk that somebody waits behind, so a runner may change its answer: a prompt
+    /// that is already between goes on in any case.
+    fn between(&self) -> bool {
+        false
     }
     /// Opens a session of up to `tokens` tokens. `prompt` is the whole prompt and `shared` is
     /// [`Job::shared`], both only to look for a known prefix. Must not take long.
@@ -226,6 +246,9 @@ impl Runner for &mut Model<'_> {
         let theirs: Vec<_> = theirs.map(asked).collect();
         next.1.no_prefix || Model::hold(self, asked(&next), &theirs)
     }
+    fn between(&self) -> bool {
+        Model::reads_between(self)
+    }
     fn open(
         &mut self,
         prompt: &[u32],
@@ -235,11 +258,12 @@ impl Runner for &mut Model<'_> {
         Model::open_prompt(self, prompt, shared, tokens)
     }
     /// `one_card` keeps the prompt off an attached front, and the front counts it as passed by for
-    /// `off`. `no_prefix` opens a session without a plan of the kept prefixes, as the warm-up of
-    /// the server does: it restores nothing, saves nothing, and the kept prefixes do not count it.
-    /// `no_drafts` opens it without the MTP layer behind it, if one is attached. The fault of a
-    /// test is the server's to set before this, but for one of the MTP layer, which needs the
-    /// session.
+    /// `off`. So does `between`, which counts for `between` unless `one_card` is there too.
+    ///
+    /// `no_prefix` opens a session without a plan of the kept prefixes, as the warm-up of the server
+    /// does: it restores nothing, saves nothing, and the kept prefixes do not count it. `no_drafts`
+    /// opens it without the MTP layer behind it, if one is attached. The fault of a test is the
+    /// server's to set before this, but for one of the MTP layer, which needs the session.
     ///
     /// `images` read in place of their tokens. A prompt with images goes through the front as one
     /// of text does, the order of each chunk carrying its part of them, and its kept prefixes hold
@@ -264,6 +288,8 @@ impl Runner for &mut Model<'_> {
         };
         if flags.one_card {
             opened.session.set_pipe(false);
+        } else if flags.between {
+            opened.session.set_between();
         }
         #[cfg(any(test, feature = "testing"))]
         if let Some(RequestPoke::Drafts(at)) = flags.poke {
@@ -396,6 +422,13 @@ struct Running<'a, S> {
     last: u32,
     /// Tokens of the prompt read so far.
     read: usize,
+    /// As [`Opened::cached`].
+    cached: usize,
+    /// What its prompt cost when it opened, as [`order::cost`] counts.
+    cost: usize,
+    /// As in [`Waiting`]: what it lost there, and since then to prompts read between its chunks.
+    lost: usize,
+    held_up: Duration,
     /// None before the whole prompt is read.
     drawn: usize,
     /// What its drafts showed so far.
@@ -432,8 +465,16 @@ pub struct Engine<'a, R: Runner> {
     /// How long the reading of prompts took in the last step.
     read_time: Duration,
     order: ReadOrder,
-    /// The request whose prompt is read ahead of some that came before it, and since when.
-    ahead: Option<(u64, Instant)>,
+    /// The request whose prompt is read ahead of some that came before it and wait.
+    ahead: Option<u64>,
+    /// The request whose prompt is read between two chunks of another, until it draws. The other
+    /// may be `ahead` meanwhile. Stays until then if the other is cancelled.
+    between: Option<u64>,
+    /// The last look for a prompt that may go between found none, and nothing happened since that
+    /// can change that ([`Engine::next_between`]).
+    nobody: bool,
+    /// Up to when the time that prompts are held up is counted ([`Engine::count_held_up`]).
+    counted: Instant,
     passes: Passes,
     /// What the guides may still take in this step.
     work: usize,
@@ -452,6 +493,9 @@ impl<'a, R: Runner> Engine<'a, R> {
             read_time: Duration::ZERO,
             order: ReadOrder::default(),
             ahead: None,
+            between: None,
+            nobody: false,
+            counted: Instant::now(),
             passes: Passes::default(),
             work: 0,
         }
@@ -460,6 +504,7 @@ impl<'a, R: Runner> Engine<'a, R> {
     /// In which order the prompts that wait are read from now on. At first in that of arrival.
     pub fn set_read_order(&mut self, order: ReadOrder) {
         self.order = order;
+        self.nobody = false;
     }
 
     /// What prompts that went ahead of others did so far.
@@ -471,6 +516,7 @@ impl<'a, R: Runner> Engine<'a, R> {
     /// ones are still taken into the queue. For a front that comes back, which may only attach and
     /// warm up once no prompt is on its way.
     pub fn set_hold(&mut self, hold: bool) {
+        self.nobody &= self.hold == hold;
         self.hold = hold;
     }
 
@@ -539,6 +585,11 @@ impl<'a, R: Runner> Engine<'a, R> {
         // To the model it is one more token that a slice does not go on after.
         let mut job = job;
         job.end.extend(guide.as_ref().and_then(|guide| guide.cut()));
+        let flags = RequestFlags {
+            between: false,
+            ..flags
+        };
+        self.nobody = false;
         self.waiting.push_back(Waiting {
             id,
             job,
@@ -554,14 +605,19 @@ impl<'a, R: Runner> Engine<'a, R> {
     pub fn cancel(&mut self, id: u64) -> bool {
         if let Some(i) = self.waiting.iter().position(|w| w.id == id) {
             self.waiting.remove(i);
+            self.nobody = false;
             return true;
         }
         let Some(i) = self.running.iter().position(|r| r.id == id) else {
             return false;
         };
+        // While it is still there: if it was held up itself, that counts too.
+        if self.running[i].drawn == 0 {
+            self.no_longer_ahead(id);
+        }
         let r = self.running.remove(i);
         self.runner.close(r.id, r.session);
-        self.no_longer_ahead(id);
+        self.nobody = false;
         true
     }
 
@@ -619,9 +675,21 @@ impl<'a, R: Runner> Engine<'a, R> {
                 ended => self.end(i, ended, &mut events),
             }
         }
-        match self.running.iter().position(|r| r.drawn == 0) {
-            Some(i) => self.read(i, &mut events),
-            None => self.start(&mut events),
+        // One chunk of one prompt. The one between is read until it draws, then the other goes on.
+        let unread = |between: bool| {
+            let mut running = self.running.iter();
+            running.position(|r| r.drawn == 0 && (Some(r.id) == self.between) == between)
+        };
+        match (unread(true), unread(false)) {
+            (Some(i), _) => self.read(i, &mut events),
+            (None, Some(i)) => {
+                // One that ends before its first read has not used the step.
+                let next = self.next_between(i);
+                if !next.is_some_and(|(at, cost)| self.open(at, cost, Some(i), &mut events)) {
+                    self.read(i, &mut events);
+                }
+            }
+            (None, None) => self.start(&mut events),
         }
         events
     }
@@ -671,41 +739,116 @@ impl<'a, R: Runner> Engine<'a, R> {
 
     /// The prompt of `id` is read, or never will be: those that it passed wait for it no more.
     fn no_longer_ahead(&mut self, id: u64) {
-        let Some((_, since)) = self.ahead.take_if(|ahead| ahead.0 == id) else {
-            return;
-        };
-        let took = since.elapsed();
-        for w in self.waiting.iter_mut().take_while(|w| w.id < id) {
-            w.held_up += took;
-            self.passes.longest = self.passes.longest.max(w.held_up);
+        self.count_held_up(Instant::now());
+        self.ahead.take_if(|ahead| *ahead == id);
+        self.between.take_if(|between| *between == id);
+    }
+
+    /// Adds the time from the last call until `now` to everyone who was held up in it. Called
+    /// before `ahead` or `between` changes, so each stretch of time counts once for each of them,
+    /// also where a prompt is read between the chunks of one that is itself ahead of others.
+    fn count_held_up(&mut self, now: Instant) {
+        let took = now.saturating_duration_since(self.counted);
+        self.counted = now;
+        // Those that wait and came before one of the two. The queue is in the order of the ids.
+        let last = self.ahead.max(self.between);
+        let waiting = (self.waiting.iter_mut())
+            .take_while(|w| last.is_some_and(|last| w.id < last))
+            .map(|w| &mut w.held_up);
+        // The one that stands still while another is read between its chunks.
+        let still = (self.running.iter_mut())
+            .find(|r| r.drawn == 0 && self.between.is_some_and(|between| r.id != between))
+            .map(|r| &mut r.held_up);
+        for held_up in waiting.chain(still) {
+            *held_up += took;
+            self.passes.longest = self.passes.longest.max(*held_up);
         }
     }
 
-    /// The place in the queue of the request that is read next, and what its reading costs. Not the
-    /// first only if all up to it have room together, so that it takes none from them.
+    /// How many of the first that wait have room now all together. Only among these another than the
+    /// first may be read, so that it takes no room from those before it.
+    fn fit(&self) -> usize {
+        let positions: Vec<usize> = self.waiting.iter().map(|w| w.job.positions()).collect();
+        self.runner.fit(&positions)
+    }
+
+    /// The first `fit` that wait, for [`order::next`].
+    fn places(&mut self, fit: usize) -> Vec<Place> {
+        (self.waiting.iter().take(fit))
+            .map(|w| {
+                let known = self.runner.known(&w.job.prompt, &w.flags);
+                Place::waiting(order::cost(w.job.prompt.len(), known), w.lost)
+            })
+            .collect()
+    }
+
+    /// Whether request `at` of the queue may go ahead of those before it, by [`Runner::pass`].
+    fn pass(&mut self, at: usize) -> bool {
+        let prompts: Vec<Prompt<'_>> = (self.waiting.iter().take(at + 1))
+            .map(|w| (&w.job.prompt[..], &w.flags))
+            .collect();
+        at == 0 || self.runner.pass(prompts[at], &prompts[..at])
+    }
+
+    /// The place in the queue of the request that is read next, and what its reading costs.
     fn next_waiting(&mut self) -> (usize, usize) {
         if self.order == ReadOrder::Arrival || self.waiting.len() < 2 {
             return (0, 0);
         }
-        let positions: Vec<usize> = self.waiting.iter().map(|w| w.job.positions()).collect();
-        let fit = self.runner.fit(&positions);
+        let fit = self.fit();
         if fit < 2 {
             return (0, 0);
         }
-        let costs: Vec<(usize, usize)> = (self.waiting.iter().take(fit))
-            .map(|w| {
-                let known = self.runner.known(&w.job.prompt, &w.flags);
-                (order::cost(w.job.prompt.len(), known), w.lost)
-            })
-            .collect();
-        let i = order::next(&costs);
-        let prompts: Vec<Prompt<'_>> = (self.waiting.iter().take(i + 1))
-            .map(|w| (&w.job.prompt[..], &w.flags))
-            .collect();
-        match i == 0 || self.runner.pass(prompts[i], &prompts[..i]) {
-            true => (i, costs[i].0),
+        let row = self.places(fit);
+        let at = order::next(&row);
+        match self.pass(at) {
+            true => (at, row[at].cost),
             false => (0, 0),
         }
+    }
+
+    /// The place in the queue of a request that is read now, before the next chunk of request `i`,
+    /// and what its reading costs. None if request `i` goes on.
+    ///
+    /// To look is not free: the runner may have to wait for the card to say what it knows. So once
+    /// nobody was found it looks again only after a request came, opened, ended or was cancelled, or
+    /// the hold changed. Without that nobody gets in: what is left of request `i` only shrinks, and
+    /// what it and the others can lose does not grow. Only the store may keep more of one that waits
+    /// than before, by what request `i` itself saves. That is left out: such a prompt goes between
+    /// after the next of those events, or is read once request `i` is.
+    fn next_between(&mut self, i: usize) -> Option<(usize, usize)> {
+        let may = self.order == ReadOrder::Between && !self.hold && !self.waiting.is_empty();
+        if !may || self.nobody || !self.runner.between() {
+            return None;
+        }
+        let r = &self.running[i];
+        let left = r.job.prompt.len() - r.read;
+        let left = order::cost(left, r.cached.saturating_sub(r.read));
+        let reading = Place::reading(r.cost, left, r.lost);
+        // Then there is no need to look at those that wait.
+        if !reading.yields() {
+            return None;
+        }
+        let mut row = vec![reading];
+        let fit = self.fit();
+        row.extend(self.places(fit));
+        // If the best one may not pass those before it, the first may still go, which passes nobody
+        // that waits. Those that request `i` passed itself take four times as long as it, so none
+        // of them goes between. They stay before whoever does and are on its list too, so what is
+        // kept for them stays.
+        let mut tries = vec![order::next(&row), order::next(&row[..row.len().min(2)])];
+        tries.dedup();
+        for place in tries {
+            let Some(at) = place.checked_sub(1) else {
+                break;
+            };
+            let positions = self.waiting[at].job.positions();
+            if self.runner.room(positions).is_ok() && self.pass(at) {
+                return Some((at, row[place].cost));
+            }
+        }
+        self.nobody = true;
+        None
     }
 
     fn start(&mut self, events: &mut Vec<Event>) {
@@ -722,22 +865,40 @@ impl<'a, R: Runner> Engine<'a, R> {
         if room == Err(Refusal::NotNow) && !self.running.is_empty() {
             return;
         }
-        let since = Instant::now();
-        let next = self.waiting.remove(at).expect("one of the queue");
-        let Waiting {
-            id,
-            job,
-            flags,
-            guide,
-            ..
-        } = next;
         if let Err(why) = room {
+            let id = self.waiting.remove(at).expect("one of the queue").id;
             let what =
                 format!("no memory for {positions} tokens ({why:?}) and nothing to wait for");
             let error = RuntimeError::Invalid(what);
             events.push(Event::Failed { id, error });
             return;
         }
+        self.open(at, cost, None, events);
+    }
+
+    /// Opens request `at` of the queue, whose reading costs `cost`, and reads its first chunk. With
+    /// `reading` it goes between two chunks of that running request. False if it read nothing: it
+    /// failed before that.
+    fn open(
+        &mut self,
+        at: usize,
+        cost: usize,
+        reading: Option<usize>,
+        events: &mut Vec<Event>,
+    ) -> bool {
+        let since = Instant::now();
+        self.nobody = false;
+        let next = self.waiting.remove(at).expect("one of the queue");
+        let Waiting {
+            id,
+            job,
+            mut flags,
+            lost,
+            held_up,
+            guide,
+        } = next;
+        flags.between = reading.is_some();
+        let positions = job.positions();
         let opened = self
             .runner
             .open_request(id, &flags, &job.prompt, job.shared, positions);
@@ -745,8 +906,17 @@ impl<'a, R: Runner> Engine<'a, R> {
             Ok(opened) => opened,
             Err(error) => {
                 events.push(Event::Failed { id, error });
-                return;
+                return false;
             }
+        };
+        self.count_held_up(since);
+        let cached = opened.cached;
+        let own = order::cost(job.prompt.len(), cached);
+        // Less may have come back than was said. Then those that stand still for it are charged what
+        // it reads, or prompt after prompt could go far past what they can take.
+        let cost = match reading {
+            Some(_) => cost.max(own),
+            None => cost,
         };
         if at > 0 {
             self.waiting
@@ -754,9 +924,14 @@ impl<'a, R: Runner> Engine<'a, R> {
                 .take(at)
                 .for_each(|w| w.lost += cost);
             self.passes.ahead += 1;
-            self.ahead = Some((id, since));
         }
-        let cached = opened.cached;
+        if let Some(i) = reading {
+            self.running[i].lost += cost;
+            self.passes.between += 1;
+            self.between = Some(id);
+        } else if at > 0 {
+            self.ahead = Some(id);
+        }
         events.push(Event::Started { id, cached });
         let random = Random::new(job.seed);
         self.running.push(Running {
@@ -766,6 +941,10 @@ impl<'a, R: Runner> Engine<'a, R> {
             random,
             last: 0,
             read: 0,
+            cached,
+            cost: own,
+            lost,
+            held_up,
             drawn: 0,
             text: Text::default(),
             guide,
@@ -774,16 +953,21 @@ impl<'a, R: Runner> Engine<'a, R> {
         let i = self.running.len() - 1;
         // Before the first read, which may draw already.
         match self.guide(i, 0) {
-            Ok(()) => self.read(i, events),
+            Ok(()) => {
+                self.read(i, events);
+                true
+            }
             Err(e) => {
                 self.end(i, Err(e), events);
                 self.no_longer_ahead(id);
+                false
             }
         }
     }
 
     fn end(&mut self, i: usize, ended: Result<Option<Finish>>, events: &mut Vec<Event>) {
         // Keeps the others in the order they started.
+        self.nobody = false;
         let r = self.running.remove(i);
         self.runner.close(r.id, r.session);
         events.push(match ended {
@@ -829,7 +1013,7 @@ fn take<S>(r: &mut Running<'_, S>, slice: &[u32]) -> Result<Option<Finish>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fake::Fake;
+    use crate::fake::{Call, Fake};
     use crate::steer::ThinkingLimit;
     use std::{cell::RefCell, rc::Rc};
 
@@ -2235,6 +2419,9 @@ mod tests {
         fn fit(&self, tokens: &[usize]) -> usize {
             tokens.len().min(4)
         }
+        fn between(&self) -> bool {
+            true
+        }
         fn known(&mut self, prompt: &[u32], _: &RequestFlags) -> usize {
             self.store.known(prompt, false, &[])
         }
@@ -2391,6 +2578,1063 @@ mod tests {
             }
             assert_eq!(e.runner().opened, want, "{order:?} {long}");
         }
+    }
+
+    /// An engine that reads short prompts between the chunks of a long one.
+    fn between_engine<'a>(slots: usize, pages: u32) -> Engine<'a, Fake> {
+        let mut e = long_engine(slots, pages, ReadOrder::Between);
+        e.runner_mut().between = true;
+        e
+    }
+
+    /// Steps until the request with this answer draws its first token. How many that took.
+    fn steps_until(e: &mut Engine<'_, Fake>, log: &Log) -> usize {
+        let mut steps = 0;
+        while log.borrow().is_empty() {
+            e.step();
+            steps += 1;
+            assert!(steps < 1000, "it never draws");
+        }
+        steps
+    }
+
+    /// The first token of every prompt that opened so far.
+    fn names(e: &Engine<'_, Fake>) -> Vec<u32> {
+        let opened = e.runner().opened.iter();
+        opened.map(|(prompt, _)| prompt[0]).collect()
+    }
+
+    fn asked_to_pass(e: &Engine<'_, Fake>) -> Vec<Call> {
+        let calls = e.runner().calls.borrow();
+        let asked = calls.iter().filter(|call| matches!(call, Call::Pass(..)));
+        asked.cloned().collect()
+    }
+
+    /// How often the runner was asked what it knows of a prompt.
+    fn asked_what_is_known(e: &Engine<'_, Fake>) -> usize {
+        let calls = e.runner().calls.borrow();
+        let asked = calls.iter().filter(|call| matches!(call, Call::Known(_)));
+        asked.count()
+    }
+
+    fn left_nothing(e: &Engine<'_, Fake>) {
+        let pool = &e.runner().pool;
+        assert_eq!((pool.mapped_pages(), pool.reserved_pages()), (0, 0));
+        assert_eq!(pool.open_sessions(), 0);
+        assert!(e.ahead.is_none() && e.between.is_none());
+    }
+
+    /// The short one draws after its own two chunks. The long one ends two steps later than alone.
+    #[test]
+    fn a_short_prompt_is_read_between_two_chunks_of_a_long_one() {
+        let mut e = between_engine(4, 1000);
+        let (long, log_long) = named(100, 10 * CHUNK, 3);
+        let (short, log_short) = named(200, 3000, 3);
+        e.submit(long).unwrap();
+        for _ in 0..3 {
+            e.step();
+        }
+        let short = e.submit(short).unwrap();
+        assert!(matches!(e.step()[..], [Event::Started { id, .. }] if id == short));
+        assert_eq!((e.running(), e.between), (2, Some(short)));
+        assert!(log_short.borrow().is_empty());
+        assert!(e.step().is_empty());
+        assert_eq!((&log_short.borrow()[..], e.between), (&[201][..], None));
+        assert!(log_long.borrow().is_empty());
+        // Three chunks were read, seven are left. The short one draws on beside them.
+        assert_eq!(steps_until(&mut e, &log_long), 7);
+        run(&mut e);
+        assert_eq!(*log_long.borrow(), [101, 102, 103]);
+        assert_eq!(*log_short.borrow(), [201, 202, 203]);
+        assert_eq!((e.passes().ahead, e.passes().between), (0, 1));
+        assert!(e.passes().longest > Duration::ZERO);
+        left_nothing(&e);
+    }
+
+    /// Only a prompt of a quarter of the long one, and of less than what is left of it.
+    #[test]
+    fn prompts_of_like_length_do_not_go_between() {
+        // Chunks of the long one, chunks read of it, chunks of the other, and whether that goes.
+        for (long, read, other, goes) in [
+            (43, 1, 10, true),
+            (43, 1, 11, false),
+            (43, 1, 43, false),
+            (43, 1, 100, false),
+            (8, 1, 2, true),
+            (7, 1, 2, false),
+            (43, 35, 7, true),
+            (43, 36, 7, false),
+            (43, 42, 1, false),
+        ] {
+            let what = format!("{other} chunks after {read} of {long}");
+            let mut e = between_engine(4, 1000);
+            e.submit(named(1, long * CHUNK, 1).0).unwrap();
+            for _ in 0..read {
+                e.step();
+            }
+            e.submit(named(2, other * CHUNK, 1).0).unwrap();
+            e.step();
+            assert_eq!(e.running() == 2, goes, "{what}");
+            assert_eq!(run(&mut e).len(), 2 - usize::from(read == long - 1));
+            assert_eq!(e.passes().between, u64::from(goes), "{what}");
+        }
+    }
+
+    /// Short prompts without end, as in `a_long_prompt_is_read_in_time_however_many_short_ones_come`,
+    /// which come once the long one is being read: it is held up by as much as there.
+    #[test]
+    fn a_long_prompt_is_read_to_its_end_however_many_go_between() {
+        for (long, short, most) in [
+            (86_354, 3000, 10),
+            (86_354, 10, 10),
+            (86_354, 5 * CHUNK, 10),
+            (260_000, 3000, 16),
+            (260_000, 10, 16),
+            (16_000, 3000, 2),
+            (4 * CHUNK, 10, 1),
+            (3 * CHUNK, 10, 0),
+        ] {
+            let mut e = between_engine(4, 1000);
+            let (job, log) = named(2, long, 1);
+            e.submit(job).unwrap();
+            e.step();
+            let mut steps = 1;
+            let mut shorts = Vec::new();
+            while log.borrow().is_empty() {
+                while e.waiting() < 6 {
+                    let (job, log) = named(3, short, 1);
+                    e.submit(job).unwrap();
+                    shorts.push(log);
+                }
+                e.step();
+                steps += 1;
+                assert!(steps < 200, "{long} beside {short}: never read");
+            }
+            let chunks = short.div_ceil(CHUNK);
+            let held_up = most / chunks * chunks;
+            assert_eq!(
+                steps,
+                long.div_ceil(CHUNK) + held_up,
+                "{long} beside {short}"
+            );
+            let passes = e.passes();
+            assert_eq!((passes.ahead, passes.between as usize), (0, most / chunks));
+            run(&mut e);
+            assert!(shorts.iter().all(|log| *log.borrow() == [4]));
+            left_nothing(&e);
+        }
+    }
+
+    /// What a long prompt lost while it waited counts on: it is held up by ten chunks in all, here
+    /// four before its reading begins and six after.
+    #[test]
+    fn what_a_prompt_lost_in_the_queue_counts_while_it_is_read() {
+        let mut e = between_engine(4, 1000);
+        e.submit(named(1, 2 * CHUNK, 1).0).unwrap();
+        e.step();
+        let (job, log) = named(2, 86_354, 1);
+        let id = e.submit(job).unwrap();
+        for _ in 0..2 {
+            e.submit(named(3, 3000, 1).0).unwrap();
+        }
+        while !e.running.iter().any(|r| r.id == id) {
+            e.step();
+        }
+        assert_eq!(e.running[0].lost, order::cost(4 * CHUNK, 0));
+        assert_eq!((e.passes().ahead, e.passes().between), (2, 0));
+        let mut steps = 1;
+        while log.borrow().is_empty() {
+            e.submit(named(3, 3000, 1).0).unwrap();
+            e.step();
+            steps += 1;
+        }
+        assert_eq!(steps, 43 + 6);
+        assert_eq!((e.passes().ahead, e.passes().between), (2, 3));
+    }
+
+    /// One that is shorter still waits until the one between draws, and goes between later chunks.
+    #[test]
+    fn only_one_prompt_goes_between_at_a_time() {
+        let mut e = between_engine(8, 1000);
+        let (long, log) = named(1, 86_354, 1);
+        e.submit(long).unwrap();
+        e.step();
+        e.submit(named(2, 3000, 9).0).unwrap();
+        e.step();
+        e.submit(named(3, 10, 9).0).unwrap();
+        // The second chunk of the second prompt, then the third prompt.
+        assert!(e.step().is_empty());
+        assert_eq!((names(&e), e.between), (vec![1, 2], None));
+        assert!(matches!(e.step()[..], [Event::Started { .. }]));
+        assert_eq!((names(&e), e.between), (vec![1, 2, 3], None));
+        for name in 4..8 {
+            e.submit(named(name, 3000, 9).0).unwrap();
+        }
+        while log.borrow().is_empty() {
+            e.step();
+            assert!(e.running.iter().filter(|r| r.drawn == 0).count() <= 2);
+        }
+        // Three chunks are gone of the ten it can lose, so three more prompts of two may come.
+        assert_eq!(names(&e), [1, 2, 3, 4, 5, 6]);
+        assert_eq!((e.passes().ahead, e.passes().between), (0, 5));
+        run(&mut e);
+        left_nothing(&e);
+    }
+
+    /// As `nobody_is_passed_by_one_that_takes_its_room`, while the first prompt is read. It holds 43
+    /// pages, the second needs as many and the short one 2.
+    #[test]
+    fn nobody_goes_between_who_takes_the_room_of_one_before_it() {
+        for (slots, pages, between) in [(3, 88, true), (3, 87, false), (2, 1000, false)] {
+            let mut e = between_engine(slots, pages);
+            for (name, len) in [(1, 86_354), (2, 86_354), (3, 3000)] {
+                e.submit(named(name, len, 90).0).unwrap();
+                if name == 1 {
+                    e.step();
+                }
+            }
+            let want = if between { [1, 3, 2] } else { [1, 2, 3] };
+            assert_eq!(opened(&mut e), want, "{slots} slots, {pages} pages");
+            let went = u64::from(between);
+            assert_eq!((e.passes().ahead, e.passes().between), (went, went));
+        }
+        // The second has no room yet. The short one has, and waits behind it.
+        let mut e = between_engine(3, 47);
+        for (name, len) in [(1, 86_354), (2, 86_354), (3, 3000)] {
+            e.submit(named(name, len, 90).0).unwrap();
+        }
+        for _ in 0..60 {
+            e.step();
+            assert_eq!((e.running(), e.waiting()), (1, 2));
+        }
+        assert_eq!(opened(&mut e), [1, 3, 2]);
+        assert_eq!((e.passes().ahead, e.passes().between), (1, 0));
+    }
+
+    /// The events and answers of the other orders are the same whatever the runner could do, and
+    /// those of `Between` with a runner that cannot are those of `Short`.
+    #[test]
+    fn without_a_runner_that_can_or_the_order_nobody_goes_between() {
+        let trace = |order, can| {
+            let mut e = long_engine(4, 200, order);
+            e.runner_mut().between = can;
+            let mut come = vec![
+                (0, 1, 5 * CHUNK),
+                (0, 2, 86_354),
+                (0, 3, 3000),
+                (8, 4, 10),
+                (8, 5, 20 * CHUNK),
+                (30, 6, 3000),
+                (31, 7, CHUNK),
+                (60, 8, 9000),
+            ]
+            .into_iter()
+            .peekable();
+            let (mut events, mut logs) = (Vec::new(), Vec::new());
+            for step in 0.. {
+                while let Some((_, name, len)) = come.next_if(|c| c.0 <= step) {
+                    let (job, log) = named(name, len, 12);
+                    e.submit(job).unwrap();
+                    logs.push(log);
+                }
+                events.extend(e.step().iter().map(|event| format!("{step} {event:?}")));
+                if e.idle() && come.peek().is_none() {
+                    break;
+                }
+            }
+            let logs: Vec<_> = logs.iter().map(|log| log.borrow().clone()).collect();
+            (events, logs, e.passes().ahead, e.passes().between)
+        };
+        let short = trace(ReadOrder::Short, false);
+        assert_eq!(trace(ReadOrder::Between, false), short);
+        assert_eq!(trace(ReadOrder::Short, true), short);
+        let arrival = trace(ReadOrder::Arrival, false);
+        assert_eq!(trace(ReadOrder::Arrival, true), arrival);
+        let between = trace(ReadOrder::Between, true);
+        assert_eq!((short.3, arrival.3), (0, 0));
+        assert!(short.2 > 0 && between.3 > 0 && between.0 != short.0);
+        assert!(between.1 == short.1 && arrival.1 == short.1);
+    }
+
+    #[test]
+    fn cancels_leave_the_other_prompt_as_it_was() {
+        // The second has read two of its five chunks, and the third waits.
+        let start = || {
+            let mut e = between_engine(4, 1000);
+            let (a, log_a) = named(1, 86_354, 2);
+            let (b, log_b) = named(2, 5 * CHUNK, 2);
+            let (c, log_c) = named(3, 3000, 2);
+            let a = e.submit(a).unwrap();
+            e.step();
+            let b = e.submit(b).unwrap();
+            e.step();
+            e.step();
+            let c = e.submit(c).unwrap();
+            assert_eq!((e.running(), e.between), (2, Some(b)));
+            std::thread::sleep(Duration::from_millis(3));
+            (e, [a, b, c], [log_a, log_b, log_c])
+        };
+        let ends = |e: &mut Engine<'_, Fake>, mut want: Vec<u64>| {
+            run(e);
+            left_nothing(e);
+            assert!(e.passes().longest >= Duration::from_millis(3));
+            let mut closed = e.runner().closed.clone();
+            closed.sort_unstable();
+            want.sort_unstable();
+            assert_eq!(closed, want);
+        };
+        // The long one: the second reads its three chunks, and only then the third begins.
+        let (mut e, ids, logs) = start();
+        assert!(e.cancel(ids[0]));
+        assert_eq!((e.running(), e.between), (1, Some(ids[1])));
+        assert_eq!(steps_until(&mut e, &logs[1]), 3);
+        assert_eq!(names(&e), [1, 2]);
+        ends(&mut e, ids.to_vec());
+        assert_eq!(e.passes().between, 1);
+        assert_eq!((logs[1].borrow().len(), logs[2].borrow().len()), (2, 2));
+        assert!(logs[0].borrow().is_empty());
+        // The one between: the third goes between now, and the long one goes on after it.
+        let (mut e, ids, logs) = start();
+        assert!(e.cancel(ids[1]));
+        assert_eq!((e.running(), e.between), (1, None));
+        assert_eq!(steps_until(&mut e, &logs[2]), 2);
+        assert_eq!(steps_until(&mut e, &logs[0]), 42);
+        ends(&mut e, ids.to_vec());
+        // It and the one that waits: the long one goes on in the next step.
+        let (mut e, ids, logs) = start();
+        assert!(e.cancel(ids[1]) && e.cancel(ids[2]));
+        assert_eq!(steps_until(&mut e, &logs[0]), 42);
+        ends(&mut e, ids[..2].to_vec());
+        // Both that are read.
+        let (mut e, ids, logs) = start();
+        assert!(e.cancel(ids[0]) && e.cancel(ids[1]));
+        assert_eq!(steps_until(&mut e, &logs[2]), 2);
+        ends(&mut e, ids.to_vec());
+        assert_eq!(e.passes().between, 1);
+    }
+
+    /// The one between fails when it opens, in its first read, in its second, or by its guide. The
+    /// long one loses the steps that read something, or tried to, and none else.
+    #[test]
+    fn a_prompt_that_fails_between_lets_the_long_one_go_on() {
+        #[derive(Debug, Clone, Copy, PartialEq)]
+        enum At {
+            Open,
+            Read(u64),
+            Guide,
+        }
+        for (at, lost) in [
+            (At::Open, 0),
+            (At::Read(0), 1),
+            (At::Read(CHUNK as u64), 2),
+            (At::Guide, 0),
+        ] {
+            let mut e = between_engine(4, 1000);
+            e.runner_mut().steers = true;
+            match at {
+                At::Open => e.runner_mut().fail_open = Some(2),
+                At::Read(after) => e.runner_mut().fail_read = Some((2, after)),
+                At::Guide => {}
+            }
+            let (a, log) = named(1, 86_354, 2);
+            let a = e.submit(a).unwrap();
+            e.step();
+            let b = named(2, 5 * CHUNK, 2).0;
+            let b = match at {
+                At::Guide => e.submit_guided(b, alone(), guide(&[]).0).unwrap(),
+                _ => e.submit(b).unwrap(),
+            };
+            let (mut steps, mut failed) = (0, Vec::new());
+            while log.borrow().is_empty() {
+                for event in e.step() {
+                    if let Event::Failed { id, .. } = event {
+                        failed.push((id, steps));
+                    }
+                }
+                steps += 1;
+            }
+            assert_eq!(failed, [(b, lost.max(1) - 1)], "{at:?}");
+            assert_eq!(steps, 42 + lost, "{at:?}");
+            assert_eq!(run(&mut e), [(a, Ok(Finish::Length))]);
+            assert_eq!(e.passes().between, u64::from(at != At::Open));
+            let closed = if at == At::Open { vec![a] } else { vec![b, a] };
+            assert_eq!(e.runner().closed, closed, "{at:?}");
+            left_nothing(&e);
+        }
+    }
+
+    /// The long one fails in the first read after another was read between.
+    #[test]
+    fn a_long_prompt_that_fails_leaves_the_one_that_went_between() {
+        let mut e = between_engine(4, 1000);
+        e.runner_mut().fail_read = Some((1, CHUNK as u64));
+        let a = e.submit(named(1, 86_354, 2).0).unwrap();
+        e.step();
+        let (b, log) = named(2, 3000, 4);
+        let b = e.submit(b).unwrap();
+        assert_eq!(steps_until(&mut e, &log), 2);
+        assert!(matches!(e.step()[..], [Event::Failed { id, .. }] if id == a));
+        let c = e.submit(named(3, 3000, 2).0).unwrap();
+        let done = [(b, Ok(Finish::Length)), (c, Ok(Finish::Length))];
+        assert_eq!(run(&mut e), done);
+        assert_eq!(e.runner().closed, [a, b, c]);
+        left_nothing(&e);
+    }
+
+    /// While the engine holds nobody goes between. One that is between already goes on.
+    #[test]
+    fn while_the_engine_holds_nobody_goes_between() {
+        let mut e = between_engine(4, 1000);
+        let (a, log_a) = named(1, 86_354, 2);
+        e.submit(a).unwrap();
+        e.step();
+        e.set_hold(true);
+        let (b, log_b) = named(2, 3000, 2);
+        e.submit(b).unwrap();
+        for _ in 0..3 {
+            assert!(e.step().is_empty());
+        }
+        assert_eq!((e.running(), e.waiting()), (1, 1));
+        assert_eq!(e.running[0].read, 4 * CHUNK);
+        e.set_hold(false);
+        e.step();
+        e.set_hold(true);
+        assert_eq!(steps_until(&mut e, &log_b), 1);
+        assert_eq!(steps_until(&mut e, &log_a), 39);
+        assert_eq!(run(&mut e).len(), 1);
+        assert_eq!((log_a.borrow().len(), log_b.borrow().len()), (2, 2));
+        left_nothing(&e);
+    }
+
+    #[test]
+    fn a_prompt_with_a_guide_goes_between() {
+        let mut e = between_engine(4, 1000);
+        e.runner_mut().steers = true;
+        let (a, log_a) = named(1, 86_354, 2);
+        e.submit(a).unwrap();
+        e.step();
+        let (b, log_b) = named(2, 3000, 3);
+        let (script, seen) = guide(&[&[7], &[8], &[9]]);
+        e.submit_guided(b, alone(), script).unwrap();
+        run(&mut e);
+        assert_eq!((names(&e), e.passes().between), (vec![1, 2], 1));
+        assert_eq!(
+            (&log_a.borrow()[..], &log_b.borrow()[..]),
+            (&[2, 3][..], &[7, 8, 9][..])
+        );
+        assert_eq!(*seen.borrow(), [7, 8]);
+        left_nothing(&e);
+    }
+
+    /// What is left to read counts for the one that goes between, and all that had to be read for
+    /// the one it goes between.
+    #[test]
+    fn a_restored_prompt_goes_between_by_what_is_left_of_it() {
+        let known = 98 * CHUNK;
+        for (no_prefix, goes) in [(false, true), (true, false)] {
+            let mut e = between_engine(4, 1000);
+            e.runner_mut().restores = vec![(2, known)];
+            e.submit(named(1, 260_000, 1).0).unwrap();
+            e.step();
+            let flags = RequestFlags {
+                no_prefix,
+                ..RequestFlags::default()
+            };
+            e.submit_with(named(2, known + 3000, 1).0, flags).unwrap();
+            e.step();
+            assert_eq!(e.running() == 2, goes);
+        }
+        // Of 128 chunks 120 are kept, which cost as much as 7.5 more: it can lose three.
+        for (other, goes) in [(3, true), (4, false)] {
+            let mut e = between_engine(4, 1000);
+            e.runner_mut().restores = vec![(1, 120 * CHUNK)];
+            e.submit(named(1, 128 * CHUNK, 1).0).unwrap();
+            e.step();
+            e.submit(named(2, other * CHUNK, 1).0).unwrap();
+            e.step();
+            assert_eq!(e.running() == 2, goes, "{other} chunks");
+        }
+    }
+
+    /// The runner says that 99 of 100 chunks are kept, and gives none back. Each such prompt reads all
+    /// of them. The first goes between, as nobody knew; then the long one can lose no more. In the
+    /// queue the estimate alone is charged.
+    #[test]
+    fn a_prompt_that_gets_less_back_than_was_said_is_charged_what_it_reads() {
+        let start = |others: &[u32]| {
+            let mut e = between_engine(4, 1000);
+            e.runner_mut().restores = vec![(2, 99 * CHUNK)];
+            e.runner_mut().opens_with = Some((2, 0));
+            let (long, log) = named(1, 128 * CHUNK, 1);
+            e.submit(long).unwrap();
+            for &name in others {
+                e.submit(named(name, 100 * CHUNK, 1).0).unwrap();
+            }
+            (e, log)
+        };
+        let (mut e, log) = start(&[]);
+        e.step();
+        for _ in 0..3 {
+            e.submit(named(2, 100 * CHUNK, 1).0).unwrap();
+        }
+        assert_eq!(steps_until(&mut e, &log), 127 + 100);
+        assert_eq!(e.passes().between, 1);
+        // One that waits and is passed is charged as much as the one that is read.
+        let (mut e, _) = start(&[]);
+        e.step();
+        e.submit(named(3, 120 * CHUNK, 1).0).unwrap();
+        e.submit(named(2, 100 * CHUNK, 1).0).unwrap();
+        e.step();
+        let all = order::cost(100 * CHUNK, 0);
+        assert_eq!((e.running[0].lost, e.waiting[0].lost), (all, all));
+        // One that gets more back than was said is charged what was said.
+        let (mut e, _) = start(&[]);
+        e.runner_mut().restores = vec![(2, 90 * CHUNK)];
+        e.runner_mut().opens_with = Some((2, 99 * CHUNK));
+        e.step();
+        e.submit(named(2, 100 * CHUNK, 1).0).unwrap();
+        e.step();
+        let said = order::cost(100 * CHUNK, 90 * CHUNK);
+        assert_eq!(e.running[0].lost, said);
+        // The same prompt ahead in the queue, nobody being read.
+        let (mut e, _) = start(&[2]);
+        e.step();
+        assert_eq!(names(&e), [2]);
+        assert_eq!(e.waiting[0].lost, order::cost(100 * CHUNK, 99 * CHUNK));
+    }
+
+    /// A prompt that cannot go between is looked at once, not before every chunk. A short one that
+    /// comes later still goes between at the next chunk.
+    #[test]
+    fn the_runner_is_asked_again_only_when_something_changed() {
+        let mut e = between_engine(4, 1000);
+        let (long, log) = named(1, 260_000, 1);
+        e.submit(long).unwrap();
+        e.step();
+        e.submit(named(2, 260_000, 1).0).unwrap();
+        for _ in 0..20 {
+            e.step();
+        }
+        assert_eq!(asked_what_is_known(&e), 1);
+        // The server says at every step whether it holds.
+        e.set_hold(false);
+        let short = e.submit(named(3, 3000, 1).0).unwrap();
+        assert!(matches!(e.step()[..], [Event::Started { id, .. }] if id == short));
+        assert_eq!(asked_what_is_known(&e), 3);
+        // Once more after the short one, and then no more.
+        assert_eq!(steps_until(&mut e, &log), 1 + 127 - 21);
+        assert_eq!(asked_what_is_known(&e), 4);
+        assert_eq!(e.passes().between, 1);
+    }
+
+    /// What lets a prompt in that waits for it: the end of a request that had the last slot, the
+    /// cancel of one that waits before it and can lose nothing, and the hold let go.
+    #[test]
+    fn a_prompt_goes_between_once_what_kept_it_back_is_gone() {
+        let start = |slots| {
+            let mut e = between_engine(slots, 1000);
+            e.submit(named(1, 10, 6).0).unwrap();
+            e.step();
+            e.submit(named(2, 86_354, 1).0).unwrap();
+            e.step();
+            e
+        };
+        // The first draws its third token of six.
+        let mut e = start(2);
+        e.submit(named(3, 10, 1).0).unwrap();
+        for _ in 0..3 {
+            e.step();
+            assert_eq!(names(&e), [1, 2]);
+        }
+        e.step();
+        assert_eq!((names(&e), e.passes().between), (vec![1, 2, 3], 1));
+        // One that waits and is cancelled.
+        let mut e = start(4);
+        let before = e.submit(named(3, 11 * CHUNK, 1).0).unwrap();
+        e.step();
+        let alike = e.submit(named(4, 3 * CHUNK, 1).0).unwrap();
+        e.step();
+        assert_eq!(
+            (e.running(), e.between),
+            (2, None),
+            "11 chunks can lose no 3"
+        );
+        assert!(e.cancel(before));
+        e.step();
+        assert_eq!(e.between, Some(alike));
+    }
+
+    /// Who fits by [`Runner::fit`] but has no room by [`Runner::room`] waits, and the long one is read
+    /// on. It goes between when there is room, here after a request that drew has ended.
+    #[test]
+    fn who_has_no_room_now_does_not_go_between() {
+        let mut e = between_engine(4, 1000);
+        e.submit(named(1, 10, 5).0).unwrap();
+        e.step();
+        let (long, log) = named(2, 86_354, 1);
+        e.submit(long).unwrap();
+        e.step();
+        e.runner_mut().tight = true;
+        e.submit(named(3, 3000, 1).0).unwrap();
+        for _ in 0..2 {
+            e.step();
+            assert_eq!((e.running(), e.waiting()), (2, 1));
+        }
+        assert_eq!(e.running[1].read, 3 * CHUNK);
+        // The first draws its last token in this step and gives its room back.
+        e.runner_mut().tight = false;
+        e.step();
+        assert_eq!((names(&e), e.passes().between), (vec![1, 2, 3], 1));
+        assert_eq!(steps_until(&mut e, &log), 1 + 40);
+        run(&mut e);
+        left_nothing(&e);
+    }
+
+    /// A read may give nothing, as when a runner waited for its second card in vain. The prompt
+    /// between stays the one that is read.
+    #[test]
+    fn a_read_of_nothing_keeps_the_place_of_the_one_between() {
+        let mut e = between_engine(4, 1000);
+        e.submit(named(1, 86_354, 1).0).unwrap();
+        e.step();
+        let (short, log) = named(2, 3000, 1);
+        let short = e.submit(short).unwrap();
+        e.runner_mut().stalls = 1;
+        e.step();
+        assert_eq!((e.between, e.running[1].read), (Some(short), 0));
+        e.step();
+        e.runner_mut().stalls = 2;
+        for _ in 0..2 {
+            e.step();
+            assert_eq!((e.between, e.running[1].read), (Some(short), CHUNK));
+        }
+        assert_eq!(e.running[0].read, CHUNK);
+        assert_eq!(steps_until(&mut e, &log), 1);
+        assert_eq!((e.between, e.running[0].read), (None, CHUNK));
+        e.step();
+        assert_eq!(e.running[0].read, 2 * CHUNK);
+    }
+
+    /// What a runner is asked, call by call, where nobody can go between: the calls that the engine
+    /// made before there was [`ReadOrder::Between`], which wait for a card or move what is kept.
+    #[test]
+    fn a_runner_is_asked_no_more_than_the_order_needs() {
+        use Call::{Fit, Known, Open, Pass, Room};
+        let trace = |order, can| {
+            let mut e = long_engine(4, 1000, order);
+            e.runner_mut().between = can;
+            e.submit(named(1, 2 * CHUNK, 1).0).unwrap();
+            e.step();
+            // While the first prompt is read.
+            for (name, len) in [(2, 86_354), (3, 3000), (4, 10)] {
+                e.submit(named(name, len, 1).0).unwrap();
+            }
+            while !names(&e).contains(&2) {
+                e.step();
+            }
+            // While the long one is read.
+            for (name, len) in [(5, 5000), (6, 20)] {
+                e.submit(named(name, len, 1).0).unwrap();
+            }
+            run(&mut e);
+            e.runner().calls.take()
+        };
+        let come = [Room(4096), Room(4096), Open(1)];
+        let come = [&come[..], &[Room(86_354), Room(3000), Room(10)]].concat();
+        let short = [
+            Fit(vec![86_354, 3000, 10]),
+            Known(2),
+            Known(3),
+            Known(4),
+            Pass(3, vec![2]),
+            Room(3000),
+            Open(3),
+            Fit(vec![86_354, 10]),
+            Known(2),
+            Known(4),
+            Pass(4, vec![2]),
+            Room(10),
+            Open(4),
+            // Alone in the queue, so there is nothing to choose.
+            Room(86_354),
+            Open(2),
+            // These two come, and wait for the long one.
+            Room(5000),
+            Room(20),
+            // Of three chunks a prompt can lose none.
+            Fit(vec![5000, 20]),
+            Known(5),
+            Known(6),
+            Room(5000),
+            Open(5),
+            Room(20),
+            Open(6),
+        ];
+        let short = [&come[..], &short].concat();
+        for (order, can) in [
+            (ReadOrder::Short, false),
+            (ReadOrder::Short, true),
+            (ReadOrder::Between, false),
+        ] {
+            assert_eq!(trace(order, can), short, "{order:?} {can}");
+        }
+        let arrival = [
+            Room(86_354),
+            Open(2),
+            Room(5000),
+            Room(20),
+            Room(3000),
+            Open(3),
+            Room(10),
+            Open(4),
+            Room(5000),
+            Open(5),
+            Room(20),
+            Open(6),
+        ];
+        let arrival = [&come[..], &arrival].concat();
+        for can in [false, true] {
+            assert_eq!(trace(ReadOrder::Arrival, can), arrival, "{can}");
+        }
+        // One slot, which the first still draws in: the next has no room yet, and is asked for again
+        // when the first has ended.
+        let mut e = long_engine(1, 1000, ReadOrder::Short);
+        e.submit(named(1, 10, 3).0).unwrap();
+        e.step();
+        e.submit(named(2, 86_354, 1).0).unwrap();
+        e.submit(named(3, 10, 1).0).unwrap();
+        run(&mut e);
+        let want = [
+            Room(12),
+            Room(12),
+            Open(1),
+            Room(86_354),
+            Room(10),
+            Fit(vec![86_354, 10]),
+            Room(86_354),
+            Fit(vec![86_354, 10]),
+            Room(86_354),
+            Open(2),
+            Room(10),
+            Open(3),
+        ];
+        assert_eq!(e.runner().calls.take(), want);
+    }
+
+    /// Who may not pass those that wait does not. Then the first of them may still go between, which
+    /// passes nobody. Those that the long one passed itself are told to whoever goes between.
+    #[test]
+    fn who_goes_between_asks_to_pass_those_that_wait() {
+        for (stays, want, ahead) in [(None, [1, 3, 2], 1), (Some(3), [1, 2, 3], 0)] {
+            let mut e = between_engine(4, 1000);
+            e.runner_mut().stays = stays;
+            e.submit(named(1, 260_000, 1).0).unwrap();
+            e.step();
+            e.submit(named(2, 8 * CHUNK, 1).0).unwrap();
+            e.submit(named(3, 10, 1).0).unwrap();
+            assert_eq!(opened(&mut e), want);
+            assert_eq!(asked_to_pass(&e), [Call::Pass(3, vec![2])]);
+            assert_eq!((e.passes().ahead, e.passes().between), (ahead, 2));
+        }
+        let mut e = between_engine(4, 1000);
+        e.submit(named(1, 260_000, 1).0).unwrap();
+        e.submit(named(2, 8 * CHUNK, 1).0).unwrap();
+        e.set_read_order(ReadOrder::Between);
+        // The second goes ahead of the first, and the third between its chunks.
+        e.step();
+        e.submit(named(3, 10, 1).0).unwrap();
+        assert_eq!(opened(&mut e), [2, 3, 1]);
+        let asked = [Call::Pass(2, vec![1]), Call::Pass(3, vec![1])];
+        assert_eq!(asked_to_pass(&e), asked);
+        assert_eq!((e.passes().ahead, e.passes().between), (2, 1));
+    }
+
+    /// One prompt waits, a second is read ahead of it, and a third between the chunks of the second:
+    /// the time of the third is part of that of the second for the first one. Also if the second is
+    /// cancelled meanwhile.
+    #[test]
+    fn the_time_that_a_prompt_is_held_up_counts_once() {
+        let ms = Duration::from_millis;
+        for cancel in [false, true] {
+            let mut e = between_engine(4, 1000);
+            let first = e.submit(named(1, 260_000, 1).0).unwrap();
+            let (second, log) = named(2, 8 * CHUNK, 1);
+            let second = e.submit(second).unwrap();
+            let started = Instant::now();
+            e.step();
+            assert_eq!(e.ahead, Some(second));
+            let (third, log_third) = named(3, 2 * CHUNK, 1);
+            let third = e.submit(third).unwrap();
+            e.step();
+            assert_eq!((e.ahead, e.between), (Some(second), Some(third)));
+            std::thread::sleep(ms(30));
+            if cancel {
+                assert!(e.cancel(second));
+                assert_eq!((e.ahead, e.between), (None, Some(third)));
+                std::thread::sleep(ms(10));
+            }
+            assert_eq!(steps_until(&mut e, &log_third), 1);
+            if !cancel {
+                let second = e.running.iter().find(|r| r.id == second).unwrap();
+                assert!(second.held_up >= ms(30) && second.held_up <= started.elapsed());
+                assert_eq!(steps_until(&mut e, &log), 7);
+            }
+            let all = started.elapsed();
+            assert_eq!((e.ahead, e.between), (None, None));
+            let w = &e.waiting[0];
+            assert_eq!(w.id, first);
+            let least = if cancel { ms(40) } else { ms(30) };
+            assert!(w.held_up >= least && w.held_up <= all, "{:?}", w.held_up);
+            assert!(e.passes().longest >= w.held_up && e.passes().longest <= all);
+            // The chunks of both are charged to it, once each.
+            assert_eq!(w.lost, order::cost(10 * CHUNK, 0));
+        }
+    }
+
+    /// The engine says which prompt goes between, and nobody else can.
+    #[test]
+    fn a_prompt_opens_as_one_that_goes_between_only_if_it_does() {
+        let runner = Able(Noting {
+            fake: Fake::long(4, 1000),
+            opened: Vec::new(),
+        });
+        let mut e = Engine::new(runner, 4);
+        e.set_read_order(ReadOrder::Between);
+        let asked = RequestFlags {
+            between: true,
+            no_drafts: true,
+            ..RequestFlags::default()
+        };
+        let long = named(1, 86_354, 1).0;
+        let a = e.submit_with(long, asked.clone()).unwrap();
+        e.step();
+        let b = e.submit(named(2, 3000, 1).0).unwrap();
+        while !e.idle() {
+            e.step();
+        }
+        let want_a = RequestFlags {
+            between: false,
+            ..asked
+        };
+        let want_b = RequestFlags {
+            between: true,
+            ..RequestFlags::default()
+        };
+        assert_eq!(e.runner().0.opened, [(a, want_a), (b, want_b)]);
+    }
+
+    /// [`Noting`] for a runner that reads a prompt between two chunks of another.
+    struct Able(Noting);
+
+    impl Runner for Able {
+        type Session = <Fake as Runner>::Session;
+        fn room(&self, tokens: usize) -> std::result::Result<(), Refusal> {
+            self.0.room(tokens)
+        }
+        fn between(&self) -> bool {
+            true
+        }
+        fn open(&mut self, _: &[u32], _: Option<usize>, _: usize) -> Result<Opened<Self::Session>> {
+            unreachable!("the engine opens through open_request")
+        }
+        fn open_request(
+            &mut self,
+            id: u64,
+            flags: &RequestFlags,
+            prompt: &[u32],
+            shared: Option<usize>,
+            tokens: usize,
+        ) -> Result<Opened<Self::Session>> {
+            self.0.open_request(id, flags, prompt, shared, tokens)
+        }
+        fn read(
+            &mut self,
+            session: &mut Self::Session,
+            rest: &[u32],
+            sampling: &Sampling,
+            random: &mut Random,
+        ) -> Result<Progress> {
+            self.0.read(session, rest, sampling, random)
+        }
+        fn next(
+            &mut self,
+            batch: &mut [Next<'_, Self::Session>],
+            beside: Duration,
+        ) -> Vec<Result<Vec<u32>>> {
+            self.0.next(batch, beside)
+        }
+        fn close(&mut self, id: u64, session: Self::Session) {
+            self.0.close(id, session);
+        }
+    }
+
+    /// The answers are those of the same requests read one after the other, with drafts and without.
+    #[test]
+    fn answers_do_not_change_when_prompts_go_between() {
+        for right in [None, Some(vec![2, 0, 1])] {
+            let answers = |order| {
+                let mut e = between_engine(6, 1000);
+                e.set_read_order(order);
+                e.runner_mut().right = right.clone();
+                let mut logs = Vec::new();
+                for i in 0..24u32 {
+                    let len = [90_000, 3000, 10, 6000, 30_000, 2048][i as usize % 6] + i as usize;
+                    let prompt: Vec<u32> = (0..len as u32).map(|t| t % 91 * 7 + i).collect();
+                    let (job, log) = job(&prompt, 1 + i as usize % 9);
+                    e.submit(job).unwrap();
+                    logs.push(log);
+                    for _ in 0..12 {
+                        e.step();
+                    }
+                }
+                run(&mut e);
+                left_nothing(&e);
+                let logs: Vec<_> = logs.iter().map(|log| log.borrow().clone()).collect();
+                (logs, e.passes().between)
+            };
+            let (as_they_came, none) = answers(ReadOrder::Arrival);
+            let (between, some) = answers(ReadOrder::Between);
+            assert_eq!(as_they_came, between);
+            assert!(none == 0 && some > 3, "{some} went between");
+        }
+    }
+
+    /// Several answers of one prompt go between one by one, each of the later ones by what the
+    /// first has kept, all of them within the one bound. The rest is read after the long one.
+    #[test]
+    fn several_answers_of_a_prompt_go_between_one_by_one() {
+        let prompt = |name: u32, chunks: usize| vec![name; chunks * CHUNK + 1];
+        // The short one passes the answers too, as they have nine chunks to read at first.
+        let shorter_first = [(1, 0), (3, 0), (2, 0), (2, 8), (2, 8)];
+        let as_they_came = [(1, 0), (2, 0), (2, 8), (2, 8), (3, 0)];
+        for (order, long, want, between) in [
+            // It can lose 16 chunks: 1 for the short one, 9 for an answer, 1.5 for each other.
+            (ReadOrder::Between, 98, shorter_first, 4),
+            // It can lose 10.25.
+            (ReadOrder::Between, 40, shorter_first, 2),
+            (ReadOrder::Short, 98, shorter_first, 0),
+            (ReadOrder::Arrival, 98, as_they_came, 0),
+        ] {
+            let runner = Keeping {
+                store: crate::prefix::PrefixStore::with_cap("f", "m", usize::MAX),
+                opened: Vec::new(),
+            };
+            let mut e = Engine::new(runner, 64);
+            e.set_read_order(order);
+            e.submit(job(&prompt(1, long), 3).0).unwrap();
+            e.step();
+            for (name, chunks) in [(2, 8), (2, 8), (2, 8), (3, 0)] {
+                e.submit(job(&prompt(name, chunks), 3).0).unwrap();
+            }
+            let bound = order::bound(order::cost(long * CHUNK + 1, 0));
+            while !e.idle() {
+                e.step();
+                for r in e.running.iter().filter(|r| r.job.prompt[0] == 1) {
+                    assert!(r.lost <= bound, "{} of {bound}", r.lost);
+                }
+            }
+            assert_eq!(e.runner().opened, want, "{order:?} {long}");
+            assert_eq!(e.passes().between, between, "{order:?} {long}");
+        }
+    }
+
+    /// Requests of all lengths that fail, are cancelled and go between each other: each ends once,
+    /// and nothing is left.
+    #[test]
+    fn a_thousand_requests_that_go_between_leave_no_page_behind() {
+        let mut e = Engine::new(Fake::long(4, 60), 5);
+        e.set_read_order(ReadOrder::Between);
+        e.runner_mut().between = true;
+        e.runner_mut().fail_open = Some(6);
+        e.runner_mut().fail_read = Some((7, CHUNK as u64));
+        e.runner_mut().steers = true;
+        let mut seed = 1u32;
+        let mut random = |below: usize| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 8) as usize % below
+        };
+        let (mut started, mut ended, mut accepted) = (Vec::new(), Vec::new(), Vec::new());
+        // Cancels of a long one while another is between, and of the one between.
+        let (mut long, mut between) = (0, 0);
+        let (mut held, mut seen) = (0, 0);
+        let step = |e: &mut Engine<'_, Fake>, started: &mut Vec<u64>, ended: &mut Vec<u64>| {
+            for event in e.step() {
+                match event {
+                    Event::Started { id, .. } => started.push(id),
+                    Event::Done { id, .. } | Event::Failed { id, .. } => ended.push(id),
+                }
+            }
+            let unread = e.running.iter().filter(|r| r.drawn == 0).count();
+            assert!(unread <= 1 + usize::from(e.between.is_some()), "{unread}");
+        };
+        for _ in 0..1000 {
+            let chunks = [1, 2, 3, 3, 4, 14, 18, 20][random(8)];
+            let (name, answer) = (1 + random(40) as u32, 1 + random(7));
+            // One in four has a guide, which may end before the answer does and so fail it.
+            let script: Vec<&[u32]> = vec![&[7, 8][..]; random(8)];
+            let guided = random(4) == 0;
+            loop {
+                let job = named(name, chunks * CHUNK - 10, answer).0;
+                let sent = match guided {
+                    true => e.submit_guided(job, alone(), guide(&script).0),
+                    false => e.submit(job),
+                };
+                match sent {
+                    Ok(id) => break accepted.push(id),
+                    Err(Rejected::QueueFull) => {
+                        e.set_hold(false);
+                        step(&mut e, &mut started, &mut ended);
+                    }
+                    Err(other) => panic!("{other:?}"),
+                }
+            }
+            // The one that came last may not go ahead, or anyone may. Now and then all are held,
+            // more often while one is between.
+            e.runner_mut().stays = (random(3) == 0).then_some(name);
+            e.set_hold(random(if e.between.is_some() { 2 } else { 8 }) == 0);
+            held += usize::from(e.hold && e.between.is_some());
+            for _ in 0..random(4) {
+                step(&mut e, &mut started, &mut ended);
+            }
+            // Of the times that one is between, it is cancelled in one of three, and the long one in
+            // another.
+            seen += usize::from(e.between.is_some());
+            let id = match (seen % 3, e.between) {
+                (0, Some(id)) => {
+                    between += 1;
+                    id
+                }
+                (1, Some(id)) => {
+                    let other = e.running.iter().find(|r| r.drawn == 0 && r.id != id);
+                    let Some(other) = other else { continue };
+                    long += 1;
+                    other.id
+                }
+                _ if random(9) == 0 => accepted[accepted.len() - 1 - random(accepted.len().min(6))],
+                _ => continue,
+            };
+            if e.cancel(id) {
+                ended.push(id);
+            }
+        }
+        let mut steps = 0;
+        e.set_hold(false);
+        while !e.idle() {
+            step(&mut e, &mut started, &mut ended);
+            steps += 1;
+            assert!(steps < 1000, "a request never ends");
+        }
+        left_nothing(&e);
+        assert!(long > 3 && between > 3, "{long} and {between} cancels");
+        assert!(held > 3, "{held} times held while one was between");
+        let passes = e.passes();
+        assert!(passes.between > 30 && passes.ahead > 30, "{passes:?}");
+        ended.sort_unstable();
+        assert_eq!(ended, accepted);
+        let mut closed = e.runner().closed.clone();
+        closed.sort_unstable();
+        started.sort_unstable();
+        assert_eq!(closed, started);
     }
 
     #[test]

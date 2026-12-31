@@ -49,6 +49,7 @@ pub mod front;
 mod live_replay;
 pub mod mtp;
 pub mod mtp_round;
+mod on_the_way;
 mod reuse;
 mod room;
 pub mod round;
@@ -66,6 +67,7 @@ pub use front::{
 #[cfg(any(test, feature = "testing"))]
 pub use front::{Poke, SeedPart};
 use mtp::{Mtp, MtpSession};
+use on_the_way::{OnTheWay, Owner, Slots};
 pub use reuse::PrefixStats;
 pub use room::{kept_least, most_pages};
 use round::Follower;
@@ -153,8 +155,13 @@ pub struct Session {
     addresses: Vec<Vec<u64>>,
     /// Never used twice, unlike the addresses.
     serial: u64,
+    /// Goes with the session: what [`on_the_way`] keeps of it ends then, also without a close.
+    alive: Rc<()>,
     /// Tokens whose upload started ahead of the chunk that reads them.
     staged: Vec<u32>,
+    /// In the middle of a prompt that is read in staged chunks: a chunk of it is read, or waited for
+    /// a front, and more is left.
+    reading: bool,
     /// Set while a call changes the state. A call that fails leaves it set, because part of the
     /// state may already count tokens that the rest does not.
     broken: bool,
@@ -169,8 +176,8 @@ pub struct Session {
     piped: bool,
     /// The front failed after the next chunk was staged for it: that chunk reads here.
     fell_back: bool,
-    /// Whether its prompt may go through a front. On unless the caller turns it off.
-    pipe: bool,
+    /// Why its prompt may not go through a front, if it may not: `Off` or `Between`.
+    no_pipe: Option<PassedBy>,
     /// Client prompts wait for a warmed front. The warm-up itself uses a plain session.
     client: bool,
     /// What its last prompt read did.
@@ -197,7 +204,16 @@ impl Session {
     /// Lets its prompt go through a front, or not: off, it reads on one card whatever front is
     /// attached (`off` in [`front::PassedBy`]). Set it before the first [`Model::read`].
     pub fn set_pipe(&mut self, on: bool) {
-        self.pipe = on;
+        self.no_pipe = (!on).then_some(PassedBy::Off);
+    }
+    /// Its prompt is read between two chunks of another one, which may have the front: it reads on
+    /// one card and leaves the front to the other (`between` in [`front::PassedBy`]). Set it before
+    /// the first [`Model::read`], and see [`Model::reads_between`].
+    pub fn set_between(&mut self) {
+        self.no_pipe = Some(PassedBy::Between);
+    }
+    fn owner(&self) -> Owner {
+        Owner::new(self.serial, &self.alive)
     }
     /// What [`Model::read`] did with its prompt so far: chunks that went through a front, whether
     /// the prompt fell back to one card, and while probing what the chunks took.
@@ -213,7 +229,7 @@ impl Session {
     /// Before anything is read. Through a front, the order of each chunk carries the positions and
     /// the vectors of its part of them.
     pub fn set_images(&mut self, images: Vec<PromptImage>) -> Result<()> {
-        if !self.is_empty() || self.broken || !self.staged.is_empty() || self.restored {
+        if !self.is_empty() || self.broken || self.reading || self.restored {
             return Err(RuntimeError::Invalid(
                 "images go with a session before it reads anything".into(),
             ));
@@ -229,9 +245,9 @@ impl Session {
     fn positions(&self, from: usize, n: usize) -> Vec<[usize; 3]> {
         crate::prompt_image::positions(&self.images, from, n)
     }
-    /// Whether other tokens may come next: no call failed before, and no chunk is on its way.
+    /// Whether other tokens may come next: no call failed before, and no prompt is on its way.
     fn check(&self) -> Result<()> {
-        if self.broken || !self.staged.is_empty() {
+        if self.broken || self.reading {
             return Err(RuntimeError::Invalid(
                 "the session failed before, or is in the middle of a prompt".into(),
             ));
@@ -359,7 +375,6 @@ enum Start {
 /// A chunk of a prompt on its way to the card.
 #[derive(Clone, Copy)]
 struct Staged {
-    serial: u64,
     slot: usize,
     tokens: usize,
     ple_bytes: usize,
@@ -374,9 +389,8 @@ struct ResidentAccel {
     kept_fault: Option<RuntimeError>,
     #[cfg(test)]
     kept_poke: Option<drafting::KeptPoke>,
-    staged: Option<Staged>,
-    /// The staging buffers that the next chunk goes through.
-    next_slot: usize,
+    /// The chunks staged ahead, by the staging buffers that hold them.
+    staged: Slots<Staged>,
     aux_branch: AuxBranch,
     ple_copy_stream: Arc<CudaStream>,
     ple_uploaded: [CuEvent; 2],
@@ -416,8 +430,7 @@ impl ResidentAccel {
             kept_fault: None,
             #[cfg(test)]
             kept_poke: None,
-            staged: None,
-            next_slot: 0,
+            staged: Slots::new(),
             aux_branch,
             ple_copy_stream,
             ple_uploaded,
@@ -641,8 +654,8 @@ pub struct Model<'a> {
     front_gone: Option<FrontCounters>,
     /// How a dead front comes back, once [`Model::keep_front_alive`] was called.
     front_life: Option<Box<front::FrontLife>>,
-    /// The session whose prompt is on its way: read in part, by [`Model::read`].
-    front_reading: Option<u64>,
+    /// The sessions whose prompts are on their way: read in part, by [`Model::read`].
+    on_the_way: OnTheWay,
     /// The next band that [`Model::tend_front`] loads fails ([`Model::fail_next_front_load`]).
     front_fail_next: bool,
     #[cfg(any(test, feature = "testing"))]
@@ -948,7 +961,7 @@ impl<'a> Model<'a> {
             front: None,
             front_gone: None,
             front_life: None,
-            front_reading: None,
+            on_the_way: OnTheWay::default(),
             front_fail_next: false,
             #[cfg(any(test, feature = "testing"))]
             front_maker: None,
@@ -1258,14 +1271,16 @@ impl<'a> Model<'a> {
             ple,
             addresses,
             serial: SERIAL.fetch_add(1, Ordering::Relaxed),
+            alive: Rc::new(()),
             staged: Vec::new(),
+            reading: false,
             broken: false,
             pages,
             plan: None,
             restored: false,
             piped: false,
             fell_back: false,
-            pipe: true,
+            no_pipe: None,
             client: false,
             report: ReadReport::default(),
             drafter: None,
@@ -1326,8 +1341,12 @@ impl<'a> Model<'a> {
     }
 
     /// Reads the next chunk of a prompt. `rest` is all that the session has not read yet, so the
-    /// upload of the chunk after it can start at once. Steps of other sessions may come between
-    /// two chunks, but only one prompt can be on its way at a time.
+    /// upload of the chunk after it can start at once. Between two chunks may come steps of other
+    /// sessions, and the reading of one other prompt ([`Model::reads_between`]), which changes no bit
+    /// of either. With a front attached the other has to keep off it ([`Session::set_between`]).
+    /// Otherwise it takes the front, and this prompt fails at its next chunk. With two prompts on
+    /// their way a third one that would need staging buffers is refused before anything of it is read
+    /// and before it takes the front, and the two go on. It may be read once one of them is.
     pub fn read(
         &mut self,
         rest: &[u32],
@@ -1359,12 +1378,30 @@ impl<'a> Model<'a> {
         }
         let read = self.read_prompt(rest, session, sampling, random, follower);
         self.report.clone_from(&session.report);
-        // Only one prompt is on its way at a time, so this one is the one.
-        self.front_reading = match read {
-            Ok(Progress::Read(_)) => Some(session.serial),
-            Ok(Progress::Drawn(_)) | Err(_) => None,
-        };
+        // Another prompt that is on its way stays so.
+        match read {
+            // Refused before anything changed: it is as far as it was, with its chunk staged.
+            Err(_) if !session.broken => {}
+            // A band has read all after its last chunk.
+            Ok(Progress::Read(n)) => self.on_the_way.set(session.owner(), n < rest.len()),
+            Ok(Progress::Drawn(_)) | Err(_) => self.on_the_way.set(session.owner(), false),
+        }
+        if let (true, Some(accel)) = (session.broken, &mut self.accel) {
+            // It reads no more, so its chunk must not keep the buffers from others.
+            accel.staged.take(session.serial);
+        }
         read
+    }
+
+    /// Whether a whole prompt may now be read between two chunks of another: it reads in staged
+    /// chunks, and no more than one prompt is on its way. Not while the model probes, because the
+    /// probes of all prompts go on one list, nor while a front warms up.
+    pub fn reads_between(&self) -> bool {
+        self.accel.is_some()
+            && self.head.is_some()
+            && self.probe.is_none()
+            && !self.warming()
+            && self.on_the_way.len() <= 1
     }
 
     fn read_prompt(
@@ -1381,27 +1418,40 @@ impl<'a> Model<'a> {
                 "empty prompt or invalid cache capacity".into(),
             ));
         }
-        if let Some(plan) = &session.plan {
-            if !plan.follows(session.len(), rest) {
-                return Err(RuntimeError::Invalid(
-                    "this is not the prompt that the session was opened for".into(),
-                ));
+        if let Some(plan) = &session.plan
+            && !plan.follows(session.len(), rest)
+        {
+            return Err(RuntimeError::Invalid(
+                "this is not the prompt that the session was opened for".into(),
+            ));
+        }
+        // Two prompts on their way need both sets of staging buffers. A third one that would need one
+        // too is refused before it restores anything and before it takes the front from another.
+        let restores = session.plan.as_ref().is_some_and(|p| p.hit.is_some());
+        let stages = rest.len() > PREFILL_CHUNK || restores;
+        if stages
+            && self.accel.is_some()
+            && !session.broken
+            && self.on_the_way.others(session.serial) >= 2
+        {
+            return Err(RuntimeError::Invalid(
+                "two other prompts are on their way: no third is read beside them".into(),
+            ));
+        }
+        if restores {
+            // The first restore decides whether the rest goes through the front.
+            if session.is_empty() && !session.broken {
+                session.report.clear();
+                (session.piped, session.fell_back) = (false, false);
+                self.open_seeded_front_for(session, rest);
             }
-            if plan.hit.is_some() {
-                // The first restore decides whether the rest goes through the front.
-                if session.is_empty() && !session.broken {
-                    session.report.clear();
-                    (session.piped, session.fell_back) = (false, false);
-                    self.open_seeded_front_for(session, rest);
-                }
-                return self.restore(session, follower);
-            }
+            return self.restore(session, follower);
         }
         if let Some(follower) = &mut follower {
             follower.start(self, session, rest[0]);
         }
         // A prompt opens. A long one goes through the front, if there is one.
-        if session.is_empty() && session.staged.is_empty() && !session.restored {
+        if session.is_empty() && !session.reading && !session.restored {
             session.report.clear();
             session.piped = false;
             session.fell_back = false;
@@ -1409,8 +1459,9 @@ impl<'a> Model<'a> {
         }
         let wide = |ids: &[u32]| -> Vec<i64> { ids.iter().map(|&id| i64::from(id)).collect() };
         // After a restore the last chunk takes the path that it takes in a prompt read from the
-        // start, because the bits of the two paths may differ.
-        if rest.len() <= PREFILL_CHUNK && session.staged.is_empty() && !session.restored {
+        // start, because the bits of the two paths may differ. So does that of a prompt read in
+        // chunks.
+        if rest.len() <= PREFILL_CHUNK && !session.reading && !session.restored {
             let id = self.draw_followed(&wide(rest), session, sampling, random, follower)?;
             return Ok(Progress::Drawn(id));
         }
@@ -1440,6 +1491,11 @@ impl<'a> Model<'a> {
     /// Starts the upload of `chunk`, the next tokens of the session, with the tables of the
     /// positions `at` of its tokens: those of the session on the main card, those that the order
     /// carries on a band. Steps the n-gram history of the session over it in either mode.
+    ///
+    /// The two waits make a slot safe whichever session used it last. Both events are of the slot:
+    /// the upload that was queued last from its host buffers, and the last read of its buffers on the
+    /// card that was queued whole. A read that failed on the way leaves no event. What the card still
+    /// does of that one may see this chunk, and changes only the state of a session that is broken.
     fn stage(
         &self,
         accel: &mut ResidentAccel,
@@ -1457,7 +1513,10 @@ impl<'a> Model<'a> {
             )));
         }
         let full = mode == StageMode::Full;
-        let slot = accel.next_slot;
+        // `read_prompt` lets no more than two prompts get here, so one is free.
+        let slot = accel.staged.free(session.serial).ok_or_else(|| {
+            RuntimeError::Invalid("the staging buffers hold chunks of two other prompts".into())
+        })?;
         let held = accel.held.as_ref().expect("held before staging");
         let [ids_ptr, rope_ptr, ple_ptr] = [
             held.ids[slot].device_ptr(&accel.ple_copy_stream).0,
@@ -1505,14 +1564,13 @@ impl<'a> Model<'a> {
         memcpy_htod_async(ple_ptr, accel.ple_pinned[slot].as_ptr(), ple_bytes, copy)?;
         accel.ple_uploaded[slot].record(copy)?;
         accel.ple_rows[slot] = if full { Vec::new() } else { ple_ids };
-        accel.next_slot = 1 - slot;
-        accel.staged = Some(Staged {
-            serial: session.serial,
+        let staged = Staged {
             slot,
             tokens: chunk.len(),
             ple_bytes,
             mode,
-        });
+        };
+        accel.staged.put(slot, session.owner(), staged);
         session.staged = chunk.to_vec();
         Ok(())
     }
@@ -1611,14 +1669,12 @@ impl<'a> Model<'a> {
             ));
         }
         // The upload of another prompt stays for that one.
-        let mut staged = accel
-            .staged
-            .take_if(|s| s.serial == session.serial)
-            .ok_or_else(|| {
-                RuntimeError::Invalid("another prompt was read in between two chunks".into())
-            })?;
+        let mut staged = accel.staged.take(session.serial).ok_or_else(|| {
+            RuntimeError::Invalid("the chunk that was staged for this prompt is gone".into())
+        })?;
         session.staged.clear();
         let slot = staged.slot;
+        accel.staged.read_from(slot);
         let held = accel.held.take().expect("held above");
         // None: this call waited for the front until its deadline, and reads the chunk no more.
         let read = (|| -> Result<Option<Scratch<u16>>> {
@@ -1668,8 +1724,9 @@ impl<'a> Model<'a> {
         let Some(x) = read? else {
             // The chunk stays staged, in full: the next call finds it and reads it here. Nothing
             // of it reached the session, and the n-gram history stepped over it once.
-            accel.staged = Some(staged);
+            accel.staged.put(slot, session.owner(), staged);
             session.staged = chunk.to_vec();
+            session.reading = true;
             session.broken = false;
             return Ok(Progress::Read(0));
         };
@@ -1697,6 +1754,7 @@ impl<'a> Model<'a> {
                 crate::profile_live::drain(false)?;
             }
             self.save(session, follower)?;
+            session.reading = true;
             let next = &after[..after.len().min(PREFILL_CHUNK)];
             self.timed_stage(accel, session, next, past + chunk.len(), mode)?;
             if let (true, Some(front)) = (piped, front) {
@@ -1717,6 +1775,7 @@ impl<'a> Model<'a> {
         }
         session.piped = false;
         session.fell_back = false;
+        session.reading = false;
         let Some(head) = &self.head else {
             // A band of layers ends after them and draws nothing.
             self.stream.synchronize()?;

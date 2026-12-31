@@ -1,22 +1,35 @@
 //! Which of the prompts that wait is read next.
 //!
 //! A short prompt may go ahead of longer ones that came before it. Only the order of reading
-//! changes. A prompt that is being read is never interrupted, and nobody loses a slot or KV to one
-//! that came later: the choice is among the first requests of the queue that have room now all
-//! together, so whoever is passed could still start at once.
+//! changes. Nobody loses a slot or KV to one that came later: the choice is among the first requests
+//! of the queue that have room now all together, so whoever is passed could still start at once.
+//!
+//! With [`ReadOrder::Between`] and a runner that can do it, a short prompt may also go ahead of the
+//! one that is being read: between two chunks of it the short one is read whole and draws its first
+//! token, and then the long one goes on. Otherwise a prompt that is being read is never interrupted.
 //!
 //! The bound. What a prompt takes to read is counted in chunks ([`cost`]). Each prompt has a loss that
 //! others may cause it at most: a quarter of its own reading, and never more than [`MOST`] chunks.
 //! Every prompt that goes ahead is charged to all that it passes, for as long as they wait, and one that
 //! any of them cannot take any more does not go ahead. So a stream of short prompts without end
-//! holds a long one up by the reading of 16 chunks at most, about 2.6 s on the reference machine,
-//! and then it is read.
+//! holds a long one up by the reading of 16 chunks at most, and then it is read. That is about 2.6 s
+//! on the reference machine for chunks read on one card, as those of a prompt between always are;
+//! what the long one needs to get up to speed again after each such prompt is not in it.
 //!
-//! That is the bound on when its reading begins. Those that went ahead then draw their answers beside
-//! it, which they would have done later, and every chunk waits for a round of theirs too: up to 17
-//! ms on the reference machine. With 128 chunks its first token can be 16 x 0.162 + 128 x 0.017 =
-//! 4.8 s later in all. Simulated: 260K behind three prompts of 3K is 0.65 s later when they answer
-//! with a token, and 2.4 s when each answers with 4,000.
+//! The loss goes on counting when its own reading begins, so the bound is the same for those that
+//! went ahead of it while it waited and those read between its chunks together. The one that is
+//! read takes part in the choice as the first of the row: only a prompt that is cheaper than what
+//! is left of it goes between, and what it can lose is a quarter of all of it.
+//!
+//! The choice goes by what the store is thought to give back. A prompt between that then gets less
+//! is charged what it really has to read. So one such prompt can go past the bound, and the next is
+//! held to it again.
+//!
+//! That is the bound on how long its reading waits or stands still. Those that went ahead then
+//! draw their answers beside it, which they would have done later, and every chunk waits for a round
+//! of theirs too: up to 17 ms on the reference machine. With 128 chunks its first token can be
+//! 16 x 0.162 + 128 x 0.017 = 4.8 s later in all. Simulated: 260K behind three prompts of 3K is
+//! 0.65 s later when they answer with a token, and 2.4 s when each answers with 4,000.
 //!
 //! What is kept of a prompt that is passed stays in the store until it opens, or nobody passes it
 //! ([`super::Runner::pass`]).
@@ -41,6 +54,9 @@ pub enum ReadOrder {
     /// The order in which they came.
     #[default]
     Arrival,
+    /// As `Short`, and a short one may be read between two chunks of a longer one, within the same
+    /// bound. With a runner that cannot do that ([`super::Runner::between`]) it is `Short`.
+    Between,
 }
 
 impl std::str::FromStr for ReadOrder {
@@ -49,6 +65,7 @@ impl std::str::FromStr for ReadOrder {
         match name {
             "short" => Ok(Self::Short),
             "arrival" => Ok(Self::Arrival),
+            "between" => Ok(Self::Between),
             _ => Err(()),
         }
     }
@@ -57,10 +74,14 @@ impl std::str::FromStr for ReadOrder {
 /// What prompts that went ahead of others did so far.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Passes {
-    /// Prompts that were read ahead of one that came before them.
+    /// Prompts that opened ahead of one that came before them and still waited. Each counts once it
+    /// is open, also if it fails or is cancelled before all of it, or any of it, is read.
     pub ahead: u64,
-    /// The longest that one prompt waited for such others to be read, all of them together. Not by
-    /// how much its own reading is slower while they draw.
+    /// Prompts that opened between two chunks of another, counted alike. One that went ahead of
+    /// others that waited as well counts in `ahead` too.
+    pub between: u64,
+    /// The longest that one prompt waited for such others to be read, all of them together, in the
+    /// queue and between its own chunks. Not by how much its own reading is slower while they draw.
     pub longest: std::time::Duration,
 }
 
@@ -78,18 +99,48 @@ pub(super) fn bound(own: usize) -> usize {
     (own / SHARE).min(MOST * PARTS)
 }
 
-/// The place of the prompt that is read next, among prompts in the order they came: what each costs,
-/// and what those that went ahead of it cost so far. The cheapest that everyone before it can
-/// still take, and of equal ones the first.
-pub(super) fn next(waiting: &[(usize, usize)]) -> usize {
+/// A prompt in the row that [`next`] chooses from.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Place {
+    /// What it takes to read from now on.
+    pub cost: usize,
+    /// What others that go ahead of it may still cost it.
+    spare: usize,
+}
+
+impl Place {
+    /// One that waits. Those that went ahead of it cost it `lost` so far.
+    pub fn waiting(cost: usize, lost: usize) -> Self {
+        Self::reading(cost, cost, lost)
+    }
+
+    /// One that is being read: `left` is not read yet of what cost `whole` when it began. It can
+    /// take as much as when it waited, and what it lost then counts on.
+    pub fn reading(whole: usize, left: usize, lost: usize) -> Self {
+        Self {
+            cost: left,
+            spare: bound(whole).saturating_sub(lost),
+        }
+    }
+
+    /// Whether any prompt at all could still go ahead of it: none costs less than a chunk.
+    pub fn yields(&self) -> bool {
+        self.spare >= PARTS && self.cost > PARTS
+    }
+}
+
+/// The place of the prompt that is read next, among prompts in the order they came, after the one
+/// that is being read if there is one. The cheapest that everyone before it can still take, and of
+/// equal ones the first.
+pub(super) fn next(row: &[Place]) -> usize {
     // What the ones before can all still take.
     let mut spare = usize::MAX;
     let mut best = 0;
-    for (i, &(own, lost)) in waiting.iter().enumerate() {
-        if own <= spare && own < waiting[best].0 {
+    for (i, place) in row.iter().enumerate() {
+        if place.cost <= spare && place.cost < row[best].cost {
             best = i;
         }
-        spare = spare.min(bound(own).saturating_sub(lost));
+        spare = spare.min(place.spare);
     }
     best
 }
@@ -116,7 +167,10 @@ mod tests {
 
     #[test]
     fn a_short_one_passes_those_that_take_four_times_as_long() {
-        let fresh = |lens: &[usize]| lens.iter().map(|&n| (chunks(n), 0)).collect::<Vec<_>>();
+        let fresh = |lens: &[usize]| {
+            let row = lens.iter().map(|&n| Place::waiting(chunks(n), 0));
+            row.collect::<Vec<_>>()
+        };
         assert_eq!(next(&fresh(&[43])), 0);
         assert_eq!(next(&fresh(&[43, 2])), 1);
         assert_eq!(next(&fresh(&[8, 2])), 1);
@@ -134,11 +188,54 @@ mod tests {
 
     #[test]
     fn who_was_held_up_as_long_as_it_can_be_goes_first() {
+        let next = |row: &[(usize, usize)]| {
+            let row = row.iter().map(|&(cost, lost)| Place::waiting(cost, lost));
+            super::next(&row.collect::<Vec<_>>())
+        };
         let long = chunks(43);
         let lost = bound(long) - chunks(2);
         assert_eq!(next(&[(long, lost), (chunks(2), 0)]), 1);
         assert_eq!(next(&[(long, lost + 1), (chunks(2), 0)]), 0);
         // The second can take it still, the first cannot.
         assert_eq!(next(&[(long, bound(long)), (long, 0), (chunks(1), 0)]), 0);
+    }
+
+    /// The one that is read stands first. It can take a quarter of all of its reading, however much
+    /// of that is done, but nobody goes between who takes as long as what is left.
+    #[test]
+    fn the_one_that_is_read_gives_way_to_what_is_cheaper_than_its_rest() {
+        // Chunks of it, chunks left, what it lost, and the others that wait.
+        let next = |whole: usize, left: usize, lost: usize, waiting: &[usize]| {
+            let mut row = vec![Place::reading(chunks(whole), chunks(left), lost)];
+            row.extend(waiting.iter().map(|&n| Place::waiting(chunks(n), 0)));
+            assert!(super::next(&row) == 0 || row[0].yields());
+            super::next(&row)
+        };
+        assert_eq!(next(43, 42, 0, &[]), 0);
+        assert_eq!(next(43, 42, 0, &[2]), 1);
+        assert_eq!(next(43, 42, 0, &[10]), 1);
+        assert_eq!(next(43, 42, 0, &[11]), 0);
+        assert_eq!(next(128, 127, 0, &[16]), 1);
+        assert_eq!(next(128, 127, 0, &[17]), 0);
+        // By what is left it could take two chunks, by all of it ten. Not one as long as the rest.
+        assert_eq!(next(43, 8, 0, &[7]), 1);
+        assert_eq!(next(43, 8, 0, &[8]), 0);
+        assert_eq!(next(43, 1, 0, &[1]), 0);
+        // What it lost counts, wherever it lost it.
+        assert_eq!(next(43, 42, chunks(8), &[2]), 1);
+        assert_eq!(next(43, 42, chunks(9), &[2]), 0);
+        // Those that wait keep their own bounds among each other.
+        assert_eq!(next(128, 100, 0, &[43, 2]), 2);
+        assert_eq!(next(128, 100, 0, &[6, 2]), 1);
+        assert_eq!(next(128, 100, 0, &[43, 11]), 0);
+        assert_eq!(next(128, 100, 0, &[2, 2]), 1);
+    }
+
+    #[test]
+    fn the_orders_have_names() {
+        let names = ["short", "arrival", "between", "Between", ""].map(str::parse);
+        let orders = [ReadOrder::Short, ReadOrder::Arrival, ReadOrder::Between];
+        assert_eq!(names[..3], orders.map(Ok));
+        assert_eq!(names[3..], [Err(()), Err(())]);
     }
 }

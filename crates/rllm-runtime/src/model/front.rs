@@ -196,10 +196,14 @@ pub enum PassedBy {
     /// It opened while no front was attached, on a model that had one, and a try to bring it back
     /// was under way. Without a try under way such a prompt counts as `dead`.
     Reviving,
+    /// It is read between two chunks of another prompt, for which the front may be at work
+    /// ([`Session::set_between`]). A front that is off for all counts it as `off`, and one that is
+    /// dead or comes back as any other prompt.
+    Between,
 }
 
 impl PassedBy {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Short,
         Self::RestoredShort,
         Self::Refused,
@@ -207,6 +211,7 @@ impl PassedBy {
         Self::Off,
         Self::Cancelled,
         Self::Reviving,
+        Self::Between,
     ];
     /// The length of [`PassedBy::ALL`] and of the arrays of [`FrontCounters`].
     pub const COUNT: usize = Self::ALL.len();
@@ -220,6 +225,7 @@ impl PassedBy {
             Self::Off => "off",
             Self::Cancelled => "cancelled",
             Self::Reviving => "reviving",
+            Self::Between => "between",
         }
     }
 }
@@ -3040,9 +3046,11 @@ impl Front {
 
 impl Model<'_> {
     /// Lets prompts read through `front` and drops the one attached before. A prompt goes through
-    /// it only when all of these hold: the front is alive and on; the session starts at token 0 and
-    /// restores nothing from the kept prefixes; the prompt has more than two chunks; the model
-    /// reads on the resident path. Any other prompt reads on one card.
+    /// it only when all of these hold: the front is alive and on; the session is new; the prompt
+    /// has more than two chunks, or after what it restores from the kept prefixes a rest of
+    /// [`SEED_MIN_CHUNKS`] or more; nobody keeps the prompt off it ([`Session::set_pipe`],
+    /// [`Session::set_between`]); the model reads on the resident path. Any other prompt reads on
+    /// one card.
     ///
     /// Refuses a band that hands over other sizes than this model takes (rule 6): that holds for
     /// every prompt. It needs room for a session of one chunk to find that out.
@@ -3143,7 +3151,7 @@ impl Model<'_> {
         Some(total)
     }
 
-    fn warming(&self) -> bool {
+    pub(super) fn warming(&self) -> bool {
         self.front_life
             .as_ref()
             .is_some_and(|life| life.warming.is_some())
@@ -3346,11 +3354,13 @@ impl Model<'_> {
     /// No prompt is on its way. No prompt is read in part (staged, or restoring from the kept
     /// prefixes), and no prompt is open on the front. Only then may a front go, come or warm up. A
     /// prompt is on its way from its first call of [`Model::read`] until the call that draws after
-    /// it, one that fails, or [`Model::close`].
+    /// it, one that breaks its session, or [`Model::close`]; one that was open on the front when its
+    /// session broke, until the close. What another prompt does that is read between two of
+    /// its chunks changes nothing of that.
     pub fn between_prompts(&self) -> bool {
-        let staged = self.accel.as_ref().is_some_and(|a| a.staged.is_some());
+        let staged = self.accel.as_ref().is_some_and(|a| !a.staged.is_empty());
         let piped = self.front.as_ref().is_some_and(|f| f.prompt.is_some());
-        !staged && !piped && self.front_reading.is_none()
+        !staged && !piped && self.on_the_way.is_empty()
     }
 
     /// Puts back the longest wait from before a warm-up, which no client sent: the server reads
@@ -3425,7 +3435,7 @@ impl Model<'_> {
             || session.broken
             || session.restored
             || restores != restoring
-            || !session.staged.is_empty()
+            || session.reading
         {
             return Err(None);
         }
@@ -3442,8 +3452,10 @@ impl Model<'_> {
         };
         if front.dead.is_some() {
             Err(Some(PassedBy::Dead))
-        } else if !front.on || !session.pipe {
+        } else if !front.on {
             Err(Some(PassedBy::Off))
+        } else if let Some(why) = session.no_pipe {
+            Err(Some(why))
         } else if restoring && rest.div_ceil(PREFILL_CHUNK) < SEED_MIN_CHUNKS {
             Err(Some(PassedBy::RestoredShort))
         } else if rest <= 2 * PREFILL_CHUNK {
@@ -3874,10 +3886,12 @@ impl Model<'_> {
             Some(c) => self.stage(accel, session, chunk, &c.positions, StageMode::Full)?,
             None => {
                 let at = session.positions(past, chunk.len());
-                self.stage(accel, session, chunk, &at, StageMode::Full)?;
+                self.stage(accel, session, chunk, &at, StageMode::Full)?
             }
-        }
-        let staged = accel.staged.take().expect("staged above");
+        };
+        let staged = accel.staged.take(session.serial);
+        let staged = staged.expect("a band holds one prompt, and stages no chunk ahead");
+        accel.staged.read_from(staged.slot);
         session.staged.clear();
         let layers = if order.probe {
             probe.stage = started.elapsed();
@@ -4087,8 +4101,10 @@ mod tests {
         counters.pass_by(PassedBy::Off, 9000);
         counters.pass_by(PassedBy::Cancelled, 6200);
         counters.pass_by(PassedBy::Reviving, 3);
-        assert_eq!(counters.passed_by, [1, 0, 0, 0, 2, 1, 1]);
-        assert_eq!(counters.passed_by_tokens, [100, 0, 0, 0, 16_000, 6200, 3]);
+        counters.pass_by(PassedBy::Between, 40);
+        assert_eq!(counters.passed_by, [1, 0, 0, 0, 2, 1, 1, 1]);
+        let tokens = [100, 0, 0, 0, 16_000, 6200, 3, 40];
+        assert_eq!(counters.passed_by_tokens, tokens);
         let names = PassedBy::ALL.map(PassedBy::name);
         let want = [
             "short",
@@ -4098,6 +4114,7 @@ mod tests {
             "off",
             "cancelled",
             "reviving",
+            "between",
         ];
         assert_eq!(names, want);
         for (i, why) in PassedBy::ALL.into_iter().enumerate() {
@@ -4135,7 +4152,7 @@ mod tests {
             (total.prompts, total.tokens, total.fell_back),
             (5, 18_000, 1)
         );
-        assert_eq!(total.passed_by, [0, 0, 0, 1, 0, 0, 1]);
+        assert_eq!(total.passed_by, [0, 0, 0, 1, 0, 0, 1, 0]);
         assert_eq!(total.passed_by_tokens[PassedBy::Reviving as usize], 7000);
         assert_eq!((total.waits, total.waits_first), (4, 2));
         assert_eq!((total.wait, total.wait_first), (ms(135), ms(70)));
@@ -4153,8 +4170,8 @@ mod tests {
             prompts: 3,
             tokens: 4,
             seeded_tokens: 5,
-            passed_by: [6, 7, 8, 9, 10, 11, 12],
-            passed_by_tokens: [13, 14, 15, 16, 17, 18, 19],
+            passed_by: [6, 7, 8, 9, 10, 11, 12, 13],
+            passed_by_tokens: [13, 14, 15, 16, 17, 18, 19, 20],
             fell_back: 20,
             wait: ms(21),
             band_peak_bytes: 22,
@@ -4185,8 +4202,8 @@ mod tests {
             prompts: 1,
             tokens: 6,
             seeded_tokens: 2,
-            passed_by: [2, 4, 6, 8, 10, 12, 14],
-            passed_by_tokens: [7, 6, 5, 4, 3, 2, 1],
+            passed_by: [2, 4, 6, 8, 10, 12, 14, 3],
+            passed_by_tokens: [7, 6, 5, 4, 3, 2, 1, 9],
             fell_back: 3,
             wait: ms(4),
             waits: 5,
@@ -4202,8 +4219,8 @@ mod tests {
                 prompts: 2,
                 tokens: 0,
                 seeded_tokens: 3,
-                passed_by: [4, 3, 2, 1, 0, 0, 0],
-                passed_by_tokens: [6, 8, 10, 12, 14, 16, 18],
+                passed_by: [4, 3, 2, 1, 0, 0, 0, 10],
+                passed_by_tokens: [6, 8, 10, 12, 14, 16, 18, 11],
                 fell_back: 17,
                 wait: ms(17),
                 waits: 18,
@@ -4230,10 +4247,11 @@ mod tests {
             "reviving",
         ];
         assert_eq!(names, want);
-        assert_eq!(PassedBy::COUNT, 7);
-        let late = [PassedBy::Cancelled, PassedBy::Reviving];
-        assert_eq!(late.map(|why| why as usize), [5, 6]);
-        assert_eq!(late.map(PassedBy::name), ["cancelled", "reviving"]);
+        assert_eq!(PassedBy::COUNT, 8);
+        let late = [PassedBy::Cancelled, PassedBy::Reviving, PassedBy::Between];
+        assert_eq!(late.map(|why| why as usize), [5, 6, 7]);
+        let names = ["cancelled", "reviving", "between"];
+        assert_eq!(late.map(PassedBy::name), names);
     }
 
     /// Tries 30, 60 and 120 s after a death, at most three in any hour, also across deaths. A clock

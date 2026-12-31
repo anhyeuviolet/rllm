@@ -915,7 +915,7 @@ impl Model<'_> {
         // Beside the reading of a prompt the card may still read the chunk before, which this round
         // would otherwise wait for in its first draft or step and take for its own. The wait is the
         // reading's: it goes with `beside`, and the round's times are its own.
-        let reading = !beside.is_zero() || self.front_reading.is_some();
+        let reading = !beside.is_zero() || !self.on_the_way.is_empty();
         let mut waited = Duration::ZERO;
         if reading {
             let started = Instant::now();

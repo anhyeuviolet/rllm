@@ -217,7 +217,7 @@ pub(super) fn model_on<'a>(
         front: None,
         front_gone: None,
         front_life: None,
-        front_reading: None,
+        on_the_way: OnTheWay::default(),
         front_fail_next: false,
         front_maker: None,
         report: ReadReport::default(),

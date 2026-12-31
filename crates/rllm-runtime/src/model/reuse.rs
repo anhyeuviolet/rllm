@@ -810,16 +810,15 @@ impl Model<'_> {
     /// Drops a session. Better than a plain drop, after which the blocks that it saved for
     /// nothing stay until the next prompt. A prompt of it on its way through the front is let go
     /// there. A chunk of it staged for the next read goes with it: no prompt of it is on its way
-    /// any more.
+    /// any more. Another prompt that is on its way goes on as if this one had never been.
     pub fn close(&mut self, session: Session) {
         if let Some(front) = &mut self.front {
             front.cancel(session.serial);
         }
         if let Some(accel) = &mut self.accel {
-            accel.staged.take_if(|s| s.serial == session.serial);
+            accel.staged.take(session.serial);
         }
-        self.front_reading
-            .take_if(|&mut serial| serial == session.serial);
+        self.on_the_way.remove(session.serial);
         drop(session);
         if let Some(reuse) = &mut self.reuse {
             reuse.collect();

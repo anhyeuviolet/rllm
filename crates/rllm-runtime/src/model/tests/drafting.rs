@@ -81,7 +81,10 @@ fn sha(bytes: &[u8]) -> String {
 
 /// What the MTP layer has of a session, by name: its cache, the positions in it, and the rows that
 /// wait.
-fn followed(model: &Model<'_>, session: &Session) -> Result<Vec<(&'static str, String)>> {
+pub(super) fn followed(
+    model: &Model<'_>,
+    session: &Session,
+) -> Result<Vec<(&'static str, String)>> {
     let drafter = session.drafter.as_ref().expect("a drafter");
     assert!(session.drafts(), "the MTP layer failed");
     let mut all: Vec<_> = state(model, drafter)?
@@ -2869,7 +2872,7 @@ fn gpu_time_plain_steps_with_the_layer_behind() -> Result<()> {
 }
 
 /// A job of the engine that writes its tokens down.
-fn logged_job(
+pub(super) fn logged_job(
     prompt: &[u32],
     max_tokens: usize,
     log: &Rc<RefCell<Vec<u32>>>,

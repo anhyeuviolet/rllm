@@ -192,10 +192,12 @@ fn warm_up(model: &mut Model<'_>, want: &Answer) -> Result<Vec<Duration>> {
         assert_eq!(model.tend_front(Instant::now()), FrontTurn::WarmUp);
         assert_eq!(model.front_state(), Some(FrontState::Reviving));
         assert!(!totals(model).up);
+        assert!(!model.reads_between(), "nothing goes between its chunks");
         Ok(())
     })?;
     assert_eq!((got.piped, &got.answer), (3, want), "the warm-up");
     model.front_warmed(Instant::now(), Ok(()));
+    assert!(model.reads_between(), "the front is warm");
     model.set_front_wait_longest(before.wait_longest);
     assert_eq!(totals(model).wait_longest, before.wait_longest);
     Ok(got.calls)

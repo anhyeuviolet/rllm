@@ -13,6 +13,8 @@ from pathlib import Path
 
 TARGET = Path(__file__).resolve().parents[1]
 LOGGED = '#!/usr/bin/env bash\nprintf \'%s\\n\' "$*" >> "$STUB/{0}.log"\n'
+# The stand-in for sha256sum reads what it is sent: one that ends before the script has written to it ends the script by the pipe.
+SUM = LOGGED.format("sha256sum") + 'if [[ " $* " == *" - "* ]]; then cat > /dev/null; fi\n'
 DOCKER = LOGGED.format("docker") + r'''
 if [[ -n ${FAILS:-} && $* == *"$FAILS"* ]]; then exit 1; fi
 kv=$(sed -n 's/.* --kv \([^ ]*\).*/\1/p' <<< "$*")
@@ -29,7 +31,7 @@ class Scripts(unittest.TestCase):
         self.stub = self.root / "stub"
         for d in ("bin", "home/rllm", "stub"):
             (self.root / d).mkdir(parents=True)
-        for name, text in (("docker", DOCKER), ("sha256sum", LOGGED.format("sha256sum")), ("nvidia-smi", LOGGED.format("nvidia-smi")),
+        for name, text in (("docker", DOCKER), ("sha256sum", SUM), ("nvidia-smi", LOGGED.format("nvidia-smi")),
                            ("python3", LOGGED.format("python"))):
             self.program(self.root / "bin" / name, text)
 

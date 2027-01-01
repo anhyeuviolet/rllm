@@ -26,6 +26,8 @@ import time
 import urllib.parse
 import zlib
 
+import speed
+
 CHAT, MESSAGES = "/v1/chat/completions", "/v1/messages"
 APIS = ("chat", "messages")
 SIDES = ("left", "right")
@@ -82,10 +84,11 @@ def draw(width, height, left, right, serial=0):
     return b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", head) + _chunk(b"IDAT", b"".join(out)) + _chunk(b"IEND", b"")
 
 
-def body_of(api, data, side, model="qwen4-35b-a3b"):
-    """(path, body) of one question: the picture, then the words. No thinking, temperature 0."""
+def body_of(api, data, side, model=None):
+    """(path, body) of one question: the picture, then the words. No thinking, temperature 0. Without `model` the
+    name is that of speed.model_name()."""
     coded, words = base64.b64encode(data).decode(), {"type": "text", "text": QUESTIONS[side]}
-    body = dict(model=model, max_tokens=MOST_TOKENS, temperature=0)
+    body = dict(model=model or speed.model_name(), max_tokens=MOST_TOKENS, temperature=0)
     if api == "chat":
         part = {"type": "image_url", "image_url": {"url": "data:image/png;base64," + coded}}
         return CHAT, dict(body, reasoning_effort="none", messages=[{"role": "user", "content": [part, words]}])

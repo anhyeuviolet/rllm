@@ -95,6 +95,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import statistics
 import sys
 import time
@@ -143,6 +144,9 @@ MTP_HEADER = "x-rllm-mtp"
 # The key of a server that has one (the service, tools/target/rllm-service.sh): from the environment, by
 # this name, and nowhere else (tools/api/client.py does the same).
 KEY_ENV = "NINFER_KEY"
+# The name that the server was given with --model, as rllm-service.sh reads it: another name is a 404.
+MODEL_ENV = "RLLM_MODEL"
+MODEL = "qwen4-35b-a3b"
 
 
 def key_headers():
@@ -154,6 +158,14 @@ def key_headers():
     if any(ord(c) < 32 or ord(c) == 127 for c in value):
         raise SystemExit(f"{KEY_ENV} contains a control character; fix the variable (the value is not shown)")
     return {"Authorization": "Bearer " + value}
+
+
+def model_name():
+    """The name of the model in RLLM_MODEL, or the default of the server without one."""
+    value = os.environ.get(MODEL_ENV) or MODEL
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", value):
+        raise SystemExit(f"{MODEL_ENV} is letters, digits, dot, dash and underscore, not {value!r}")
+    return value
 
 
 # Where --cold starts to look for a pair to swap: past the head of the chat template.
@@ -302,7 +314,7 @@ def send(url, prompt, seed, max_tokens, ignore_end=False, front=None, pieces=Non
     """The text of one answer, its usage, and the times of the start, the first and the last token.
     `pieces`, a list, gets the text of every streamed event, about a token each. `mtp`: the value of
     the header x-rllm-mtp, `off` for one token a step without drafts."""
-    body = dict(model="qwen4-35b-a3b", prompt=prompt, max_tokens=max_tokens,
+    body = dict(model=model_name(), prompt=prompt, max_tokens=max_tokens,
                 seed=seed, stream=True, stream_options={"include_usage": True},
                 temperature=1., top_k=20, top_p=.95, min_p=.05)
     if ignore_end:

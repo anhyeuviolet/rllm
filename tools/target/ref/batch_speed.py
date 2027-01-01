@@ -83,10 +83,10 @@ def prompts(path, tok=None):
 
 
 def request(url, prompt, seed, max_tokens, start, out, front=None, sent=None):
-    body = dict(model="qwen4-35b-a3b", prompt=prompt, max_tokens=max_tokens, seed=seed, stream=True,
+    body = dict(model=speed.model_name(), prompt=prompt, max_tokens=max_tokens, seed=seed, stream=True,
                 stream_options={"include_usage": True}, ignore_eos=True,
                 temperature=1., top_k=20, top_p=.95, min_p=.05)
-    headers = {"Content-Type": "application/json"}
+    headers = {"Content-Type": "application/json", **speed.key_headers()}
     if front == "off":
         headers[speed.FRONT_HEADER] = "off"
     req = urllib.request.Request(url + "/v1/completions", data=json.dumps(body).encode(), headers=headers)

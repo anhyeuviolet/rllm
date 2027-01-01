@@ -196,16 +196,17 @@ def prompts(out, src, sample, tok=None):
 def send(url, prompt, seed, most, ignore_end):
     """One streamed answer: its text, the numbers of its usage, and the times of its events."""
     u = urllib.parse.urlsplit(url)
-    body = dict(model="qwen4-35b-a3b", prompt=prompt, max_tokens=most, seed=seed, stream=True,
+    body = dict(model=speed.model_name(), prompt=prompt, max_tokens=most, seed=seed, stream=True,
                 stream_options=dict(include_usage=True), **SAMPLING)
     if ignore_end:
         body["ignore_eos"] = True
+    headers = {"Content-Type": "application/json", **speed.key_headers()}
     conn = http.client.HTTPConnection(u.hostname, u.port or 80, timeout=900)
     usage, stamps, text = None, [], []
     try:
         data = json.dumps(body)
         start = time.perf_counter()
-        conn.request("POST", "/v1/completions", data, {"Content-Type": "application/json"})
+        conn.request("POST", "/v1/completions", data, headers)
         response = conn.getresponse()
         if response.status != 200:
             raise RuntimeError(f"HTTP {response.status}: {response.read(500).decode(errors='replace')}")
@@ -706,6 +707,9 @@ def main(argv=None):
         return 0
     if a.mode == "http":
         raw = a.cases.read_bytes()
+        # A key or a name that cannot be sent ends the pass here: a thread of `together` would end without a word.
+        speed.key_headers()
+        speed.model_name()
         if a.wait:
             began = time.monotonic()
             wait(a.url, a.wait)

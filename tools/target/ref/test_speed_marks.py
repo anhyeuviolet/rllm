@@ -1,4 +1,5 @@
-"""speed.py and batch_speed.py: the hard marks, the session checked by the machine, dry runs. Without a card: made-up logs, a made-up server.
+"""speed.py and batch_speed.py: the hard marks, the session checked by the machine, dry runs, and how they, versus.py and soak.py ask a
+server. Without a card: made-up logs, a made-up server.
 
     python3 -B tools/target/ref/test_speed_marks.py
 
@@ -19,7 +20,9 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import batch_speed  # noqa: E402
 import front_metrics  # noqa: E402
+import soak  # noqa: E402
 import speed  # noqa: E402
+import versus  # noqa: E402
 
 CASES = (*speed.SHORT, *speed.LONG)
 SESSION = "rllm-20261219T101500Z-4242"
@@ -645,6 +648,57 @@ class Prompts(Logs):
         finally:
             server.shutdown()
             server.server_close()
+
+
+class Asks(unittest.TestCase):
+    """The key and the name of the model that reach a server."""
+
+    def setUp(self):
+        seen = self.seen = []
+
+        class Server(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                seen.append((self.headers["Authorization"], body["model"]))
+                self.send_response(200)
+                self.end_headers()
+                usage = dict(prompt_tokens=len(body["prompt"]), completion_tokens=body["max_tokens"])
+                for event in (dict(choices=[dict(text="a")]), dict(choices=[dict(text="b")]), dict(choices=[], usage=usage)):
+                    self.wfile.write(b"data: " + json.dumps(event).encode() + b"\n\n")
+                self.wfile.write(b"data: [DONE]\n\n")
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Server)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        url = f"http://127.0.0.1:{server.server_port}"
+        self.tools = dict(speed=lambda: speed.send(url, [1, 2], 0, 2, True),
+                          batch_speed=lambda: batch_speed.request(url, [1, 2], 0, 2, time.perf_counter(), {}),
+                          versus=lambda: versus.send(url, [1, 2], 0, 2, True),
+                          soak=lambda: soak.ask(url, [1, 2], 2, 0))
+
+    def test_the_key_and_the_name_of_the_environment_are_sent(self):
+        for env, want in ((dict(NINFER_KEY="", RLLM_MODEL=""), (None, "qwen4-35b-a3b")),
+                          (dict(NINFER_KEY="s3cret", RLLM_MODEL="my-model_1.5"), ("Bearer s3cret", "my-model_1.5"))):
+            for name, ask in self.tools.items():
+                with self.subTest(tool=name, env=env), patch.dict(os.environ, env):
+                    self.seen.clear()
+                    ask()
+                    self.assertEqual(self.seen, [want])
+        with patch.dict(os.environ):
+            os.environ.pop("RLLM_MODEL", None)
+            self.assertEqual(speed.model_name(), "qwen4-35b-a3b")
+
+    def test_a_name_that_the_service_would_refuse_is_not_sent(self):
+        for wrong in ("two words", "a/b", "line\n", '"'):
+            for name, ask in self.tools.items():
+                with self.subTest(tool=name, wrong=wrong), patch.dict(os.environ, RLLM_MODEL=wrong), \
+                        self.assertRaisesRegex(SystemExit, "RLLM_MODEL is letters, digits"):
+                    ask()
+        self.assertEqual(self.seen, [])
 
 
 class BatchDry(Logs):

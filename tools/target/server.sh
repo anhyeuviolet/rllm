@@ -258,7 +258,8 @@ if [[ $mode == refuse && -z $peer ]]; then echo "refuse needs RLLM_FRONT_PEER" >
 
 newest() { ls -td "$results/$1".*/ 2> /dev/null | sed -n 1p || true; }
 fresh() { od -An -N24 -tx1 /dev/urandom | tr -d ' \n'; }
-unset NINFER_KEY
+# The server here has the key made below or none, and the default name: those of the environment belong to another server.
+unset NINFER_KEY RLLM_MODEL
 case $mode in
     smoke) flags+=(--drain 2) NINFER_KEY=$(fresh) ;;
     api) NINFER_KEY=$(fresh) ;;
@@ -329,8 +330,12 @@ finish() {
     if [[ -n $id ]]; then docker kill "$id" > /dev/null 2>&1 9>&-; fi
     if [[ -n $hold ]]; then docker kill "$hold" > /dev/null 2>&1 9>&-; fi
     if [[ -n $current ]]; then end_group "$current"; fi
-    if ((${#jobs[@]})); then kill "${jobs[@]}" 2> /dev/null; fi
-    wait 2> /dev/null
+    if ((${#jobs[@]})); then
+        kill "${jobs[@]}" 2> /dev/null
+        # By pid, never a bare wait: when a signal to the whole process group has ended a job at the same
+        # moment, bash may still list it as running and waits for it for ever, deaf to TERM and with the lock.
+        wait "${jobs[@]}" 2> /dev/null
+    fi
     [[ -n $complete ]] || missed+=("the run ended early, in $step (exit code $status)")
     echo
     if [[ -n $complete ]]; then echo "SERVER COMPLETE $mode"; fi

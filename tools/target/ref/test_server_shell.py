@@ -13,6 +13,7 @@ import os
 import re
 import select
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -372,6 +373,9 @@ sys.exit(int(os.environ.get("FAKE_EXIT", "0")))
 # python3: what the judges of server.sh are asked, one line of arguments each, then the real one.
 PYTHON = r'''#!/usr/bin/env bash
 printf '%s\n' "$*" >> "$STUB_STATE/python.log"
+# STUB_PYTHON_HOLD: a judge with these words among its arguments stays five seconds first, so that a test has
+# the time to act while it runs.
+if [[ -n ${STUB_PYTHON_HOLD:-} && "$*" == *"$STUB_PYTHON_HOLD"* ]]; then sleep 5; fi
 exec /usr/bin/python3 "$@"
 '''
 
@@ -795,6 +799,45 @@ class ServerScript(Stage):
             self.assertNotIn("rllm-server", docker)
 
 
+    def test_term_to_the_whole_group_ends_it_at_once(self):
+        """As the end of a session sends it: the samplers die in the same moment as the script hears of it. A
+        bare wait in its finish then span for ever, in about half of the runs, so once is not enough."""
+        results, asked = self.root / "results", self.state / "python.log"
+        for turn in range(10):
+            asked.unlink(missing_ok=True)
+            # The judge stays, or on a slow machine it, the last step, could be over before the signal is sent.
+            env = self.env(RLLM_NO_BUILD=1, RLLM_SPEED_RUNS=" ", RLLM_PORT=free_port(), PEER_UUID=PEER,
+                           RLLM_CKPT=self.root / "ckpt", RLLM_MANIFEST_DIR=self.root / "manifest", RLLM_RESULTS=results,
+                           STUB_PYTHON_HOLD="front_metrics.py check")
+            said = self.root / f"said-{turn}.txt"
+            with self.subTest(turn=turn), said.open("w") as out:
+                script = subprocess.Popen(["bash", str(TARGET / "server.sh"), MAIN, "speed"], env=env, stdout=out,
+                                          stderr=subprocess.STDOUT, start_new_session=True)
+                try:
+                    # The first judge runs in `attend`, beside the samplers.
+                    until = time.monotonic() + 60
+                    while not (asked.exists() and "front_metrics.py check" in asked.read_text()):
+                        self.assertIsNone(script.poll(), said.read_text())
+                        self.assertLess(time.monotonic(), until, said.read_text())
+                        time.sleep(0.005)
+                    os.killpg(script.pid, signal.SIGTERM)
+                    try:
+                        code = script.wait(timeout=15)
+                    except subprocess.TimeoutExpired:
+                        self.fail("still there 15 s after TERM:\n" + said.read_text())
+                    self.assertEqual(code, 143, said.read_text())
+                    self.assertRegex(said.read_text(), r"MISSED the run ended early, in .* \(exit code 143\)")
+                    until = time.monotonic() + 5
+                    while left := subprocess.run(["pgrep", "-af", str(self.root)], capture_output=True, text=True).stdout:
+                        self.assertLess(time.monotonic(), until, left)
+                        time.sleep(0.05)
+                finally:
+                    # The script that spins ignores TERM.
+                    if script.poll() is None:
+                        os.killpg(script.pid, signal.SIGKILL)
+                        script.wait()
+
+
 class SoakScript(Stage):
     def soak(self, **more):
         env = self.env(RLLM_SOAK_R=0, RLLM_SOAK_HOST_RULE="b", PEER_UUID=PEER, **more)
@@ -953,6 +996,19 @@ class ServerChecks(unittest.TestCase):
     def test_no_step_leaves_the_session_of_its_caller(self):
         for script in (self.server, (TARGET / "soak.sh").read_text(encoding="utf-8")):
             self.assertNotRegex(script, r"(?m)^\s*setsid ")
+
+    def test_no_bare_wait_while_signals_are_ignored(self):
+        for script in (self.server, (TARGET / "soak.sh").read_text(encoding="utf-8")):
+            finish = re.search(r"(?ms)^finish\(\) \{.*?^\}", script)[0]
+            self.assertIn('wait "${jobs[@]}"', finish)
+            # Without its comments: a wait with no pid, at the start of a command.
+            code = re.sub(r"(?m)(^|\s)#.*$", "", finish)
+            self.assertNotRegex(code, r"(?m)(^|[;&|{(]|\bthen|\bdo|\belse)\s*wait\s*(2>|\|\||&&|[;&)}]|$)")
+
+    def test_a_name_of_the_model_in_the_environment_is_not_for_a_server_of_these_scripts(self):
+        for name in ("server.sh", "soak.sh", "long-soak.sh"):
+            script = (TARGET / name).read_text(encoding="utf-8")
+            self.assertRegex(script, r"(?m)^unset .*\bRLLM_MODEL\b", name)
 
     def test_peak_uses_memory_with_a_timestamp(self):
         with tempfile.TemporaryDirectory() as folder:

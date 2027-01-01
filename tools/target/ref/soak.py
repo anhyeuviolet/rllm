@@ -475,7 +475,7 @@ def ask(url, prompt, max_tokens, seed, temperature=1.0, front=None, prefix=None,
     HTTP 200 response headers, `cut_events` after that many events. The key of NINFER_KEY, when there
     is one, goes with it."""
     u = urllib.parse.urlsplit(url)
-    body = dict(model="qwen4-35b-a3b", prompt=prompt, max_tokens=max_tokens, seed=seed, stream=True,
+    body = dict(model=speed.model_name(), prompt=prompt, max_tokens=max_tokens, seed=seed, stream=True,
                 stream_options={"include_usage": True}, ignore_eos=True, temperature=temperature)
     if temperature:
         body.update(top_k=20, top_p=.95, min_p=.05)
@@ -628,8 +628,9 @@ class Load:
         # The API forms: the same.
         self.api_forms = bool(getattr(args, "api_forms", False))
         self.form_rng = random.Random(f"api forms {args.seed}")
-        # A key that cannot be sent ends the run here, before any thread, without its value.
+        # A key that cannot be sent ends the run here, before any thread, without its value; so does a name of the model.
         speed.key_headers()
+        speed.model_name()
 
     # -- helpers
     def next_id(self):

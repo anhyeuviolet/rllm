@@ -35,6 +35,8 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 RLLM_SRC=$(cd "$here/../.." && pwd)
 export RLLM_SRC PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1
+# The server here has the default name: an RLLM_MODEL of the environment belongs to another server.
+unset RLLM_MODEL
 ref=$here/ref
 usage() { sed -n '5,9p' "$0" >&2; exit 2; }
 # Whether the process named in FILE is alive and is long_soak.py: a pid may be used again.

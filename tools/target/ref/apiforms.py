@@ -20,8 +20,9 @@ import math
 import time
 import urllib.parse
 
+import speed
+
 CHAT, RESPONSES = "/v1/chat/completions", "/v1/responses"
-MODEL = "qwen4-35b-a3b"
 KINDS = ("responses-text", "responses-schema", "chat-schema", "chat-schema-thinking", "chat-object", "chat-named", "chat-required",
          "responses-tool", "chat-several", "chat-penalties", "chat-budget", "chat-leaves", "chat-refused")
 # The kinds that a form holds (rllm:formed_requests_total), and those with a field beside it (rllm:extras_requests_total). The
@@ -70,7 +71,7 @@ def body_of(kind, about, seed):
     most, effort = (MOST_THINKING, "low") if think else (MOST_TOKENS, "none")
     named = dict(type="function", name="book_article")
     if kind.startswith("responses-"):
-        body = dict(model=MODEL, temperature=0, store=False, max_output_tokens=most, reasoning={"effort": effort}, stream=kind in STREAMED)
+        body = dict(model=speed.model_name(), temperature=0, store=False, max_output_tokens=most, reasoning={"effort": effort}, stream=kind in STREAMED)
         if kind == "responses-text":
             body["input"] = says + " Which article is it? Answer with its code and nothing else."
         elif kind == "responses-schema":
@@ -84,7 +85,7 @@ def body_of(kind, about, seed):
 
     def form(schema):
         return {"type": "json_schema", "json_schema": dict(name="answer", strict=True, schema=schema)}
-    body, text = dict(model=MODEL, temperature=0, max_tokens=most, reasoning_effort=effort), fill
+    body, text = dict(model=speed.model_name(), temperature=0, max_tokens=most, reasoning_effort=effort), fill
     if kind in ("chat-schema", "chat-schema-thinking"):
         body["response_format"] = form(STOCK)
     elif kind == "chat-object":

@@ -149,6 +149,8 @@ for ((i = 0; i < ${#flags[@]}; i++)); do
 done
 [[ $asked =~ ^[a-z0-9]+$ ]] || { echo "--kv-format '$asked' of RLLM_SERVER_FLAGS: the name of a KV format" >&2; exit 2; }
 [[ $front_timeout_ms =~ ^[1-9][0-9]*$ ]] || { echo "--front-timeout-ms '$front_timeout_ms' of RLLM_SERVER_FLAGS: a number of ms" >&2; exit 2; }
+# The server here, the service too, has the default name: an RLLM_MODEL of the environment belongs to another server.
+unset RLLM_MODEL
 if [[ -n $service ]]; then
     # The service checks itself, takes its cards from RLLM_GPU and RLLM_PEER_GPU and listens where up says: a flag
     # that says otherwise would soak something that is not the service.
@@ -284,8 +286,12 @@ finish() {
         take_down
     elif [[ -n $id ]]; then docker kill "$id" > /dev/null 2>&1 9>&-; fi
     if [[ -n $current ]]; then end_group "$current"; fi
-    if ((${#jobs[@]})); then kill "${jobs[@]}" 2> /dev/null; fi
-    wait 2> /dev/null
+    if ((${#jobs[@]})); then
+        kill "${jobs[@]}" 2> /dev/null
+        # By pid, never a bare wait: when a signal to the whole process group has ended a job at the same
+        # moment, bash may still list it as running and waits for it for ever, deaf to TERM and with the lock.
+        wait "${jobs[@]}" 2> /dev/null
+    fi
     [[ -n $complete ]] || missed+=("the run ended early, in $step (exit code $status)")
     echo
     if ((${#missed[@]})); then

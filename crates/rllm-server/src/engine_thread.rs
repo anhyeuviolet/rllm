@@ -142,6 +142,8 @@ pub struct Options {
     pub queue: usize,
     /// In which order the prompts of those that wait are read.
     pub order: ReadOrder,
+    /// As [`Engine::set_between_answer_tokens`]. Counts with [`ReadOrder::Between`] only.
+    pub between_answer: usize,
     /// The longest a request may take, waiting included.
     pub timeout: Option<Duration>,
     /// [`crate::policy::STALL`] and [`crate::policy::ACCEPT`], shorter in tests.
@@ -207,6 +209,7 @@ impl EngineHandle {
             end: options.end.into(),
             queue: options.queue,
             order: options.order,
+            between_answer: options.between_answer,
             metrics: options.metrics,
             held: Cell::new(false),
             tended_at: Cell::new(Instant::now()),
@@ -434,6 +437,7 @@ pub struct Worker {
     end: Arc<[u32]>,
     queue: usize,
     order: ReadOrder,
+    between_answer: usize,
     metrics: Arc<Metrics>,
     /// No request starts while this holds: a band that came back waits for the prompts on their
     /// way.
@@ -460,6 +464,8 @@ impl Worker {
         engine.set_read_order(self.order);
         let between = self.order == ReadOrder::Between;
         self.metrics.may_between.store(between, Relaxed);
+        let ahead = if between { self.between_answer } else { 0 };
+        self.set_between_answer(&mut engine, ahead);
         let mut live: Vec<Live> = Vec::new();
         // Requests that wait for the vectors of their images, in the order they came.
         let mut pending: Vec<Pending> = Vec::new();
@@ -1082,14 +1088,27 @@ impl Worker {
         }
     }
 
+    /// How many tokens of an answer go ahead from now on, in the engine and in `/metrics`.
+    fn set_between_answer<R: Runner + Pipe>(
+        &self,
+        engine: &mut Engine<'_, Served<R>>,
+        tokens: usize,
+    ) {
+        engine.set_between_answer_tokens(tokens);
+        let gauge = &self.metrics.between_answer_tokens;
+        gauge.store(tokens as u64, Relaxed);
+    }
+
     /// A prompt between two chunks of another failed before its first token. After [`FAILURES`] of
-    /// them in a row the server goes on as with `--read-order short`, until it is started again.
+    /// them in a row the server goes on as with `--read-order short`, until it is started again. Then
+    /// no answer goes ahead of a chunk either, also none of those that are being drawn.
     fn failed_between<R: Runner + Pipe>(&self, engine: &mut Engine<'_, Served<R>>, why: &str) {
         if engine.runner_mut().failed_between() < FAILURES {
             return;
         }
         engine.set_read_order(ReadOrder::Short);
         self.metrics.may_between.store(false, Relaxed);
+        self.set_between_answer(engine, 0);
         eprintln!(
             "no prompt is read between two chunks of another any more, as with --read-order short, \
              until the server is started again: {FAILURES} such prompts in a row failed before their \
@@ -1131,6 +1150,8 @@ impl Worker {
         let passes = engine.passes();
         self.metrics.ahead.store(passes.ahead, Relaxed);
         self.metrics.between.store(passes.between, Relaxed);
+        let rounds = &self.metrics.between_answer_rounds;
+        rounds.store(passes.further, Relaxed);
         let longest = u64::try_from(passes.longest.as_nanos()).unwrap_or(u64::MAX);
         self.metrics.held_up_nanos.store(longest, Relaxed);
         let pages = engine.runner().kv_pages();
@@ -1220,6 +1241,7 @@ mod tests {
             end: vec![],
             queue: 1,
             order: ReadOrder::Between,
+            between_answer: crate::policy::BETWEEN_ANSWER,
             timeout: None,
             stall: TEND,
             accept: TEND,

@@ -404,6 +404,7 @@ fn app() -> App {
         end: Vec::new(),
         queue: 1,
         order: rllm_runtime::engine::ReadOrder::Arrival,
+        between_answer: 0,
         timeout: None,
         stall: Duration::ZERO,
         accept: Duration::ZERO,

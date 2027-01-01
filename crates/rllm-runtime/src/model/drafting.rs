@@ -35,6 +35,7 @@ use super::{
     *,
 };
 use crate::{
+    engine::Round,
     governor::{Governor, Scales, Seat, Stall, Text, Took},
     prefix::{BLOCK, Hit},
 };
@@ -113,7 +114,8 @@ pub struct DraftStats {
     pub mixes: BTreeMap<Mix, MixTimes>,
     /// Rounds of [`Model::step_governed`] beside the reading of a prompt, which teach the governor
     /// no time, what they waited at their start for the card to end the chunk that was read before
-    /// them, and those that recorded nothing by what ran in them, as `mixes`.
+    /// them, and those that recorded nothing by what ran in them, as `mixes`. A [`Round::Further`]
+    /// is none of them.
     pub reading: u64,
     pub read_wait: Duration,
     pub read_mixes: BTreeMap<Mix, MixTimes>,
@@ -598,6 +600,16 @@ impl Session {
     }
 }
 
+/// How long the reading took that `round` is beside, or None if it is beside none. `on_the_way`:
+/// whether a prompt is read in part. A further round comes after one that waited for the card, with
+/// nothing read in between: no reading is beside it, and its times are those of any round.
+fn read_beside(round: Round, on_the_way: bool) -> Option<Duration> {
+    match round {
+        Round::First(beside) => (on_the_way || !beside.is_zero()).then_some(beside),
+        Round::Further => None,
+    }
+}
+
 impl Model<'_> {
     /// Puts the MTP layer behind every session that opens from now on, unless it asks for no
     /// drafts. Before [`Model::keep_prefixes`], whose store has to know of it.
@@ -855,13 +867,14 @@ impl Model<'_> {
 
     /// The next tokens of every session, at most [`MAX_ROWS`] of them. With an MTP layer attached
     /// it is a round of [`Model::step_drafting`], whose depths its governor chooses, and from which
-    /// it learns. `beside` is the time that passes between two rounds whatever they do, such as the
-    /// chunk of a prompt that is read after each. Without a layer it is one plain step,
-    /// [`Model::step`], exactly as before.
+    /// it learns. [`Round::First`] has the time that passes between two rounds whatever they do, such
+    /// as the chunk of a prompt that is read after each. A [`Round::Further`] is planned and learned
+    /// from as one beside no reading, though a prompt is on its way. Without a layer it is one plain
+    /// step, [`Model::step`], exactly as before.
     pub fn step_governed(
         &mut self,
         feeds: &mut [Governed<'_>],
-        beside: Duration,
+        round: Round,
     ) -> Vec<Result<Vec<u32>>> {
         if self.mtp.is_none() {
             let mut plain: Vec<Feed<'_>> = feeds
@@ -915,7 +928,8 @@ impl Model<'_> {
         // Beside the reading of a prompt the card may still read the chunk before, which this round
         // would otherwise wait for in its first draft or step and take for its own. The wait is the
         // reading's: it goes with `beside`, and the round's times are its own.
-        let reading = !beside.is_zero() || !self.on_the_way.is_empty();
+        let beside = read_beside(round, !self.on_the_way.is_empty());
+        let reading = beside.is_some();
         let mut waited = Duration::ZERO;
         if reading {
             let started = Instant::now();
@@ -925,9 +939,9 @@ impl Model<'_> {
         }
         let free = std::mem::take(&mut self.band_wait);
         let mtp = self.mtp.as_mut().expect("attached");
-        let plan = match reading {
-            true => mtp.governor.plan_reading(&seats, beside + waited, free),
-            false => mtp.governor.plan(&seats, Duration::ZERO),
+        let plan = match beside {
+            Some(beside) => mtp.governor.plan_reading(&seats, beside + waited, free),
+            None => mtp.governor.plan(&seats, Duration::ZERO),
         };
         for (turn, &depth) in turns.iter_mut().zip(&plan.depths) {
             turn.depth = depth;
@@ -1217,5 +1231,24 @@ impl Model<'_> {
         let drawn = self.step_rows(&mut accel, feeds, Some(places));
         self.accel = Some(accel);
         drawn
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The first round of a step is beside a read if one took time since the last, or while a prompt
+    /// is on its way. A further one never is, though a prompt is always on its way then.
+    #[test]
+    fn a_further_round_is_beside_no_read() {
+        let ms = Duration::from_millis;
+        for on_the_way in [false, true] {
+            assert_eq!(read_beside(Round::Further, on_the_way), None);
+            let first = read_beside(Round::First(ms(110)), on_the_way);
+            assert_eq!(first, Some(ms(110)));
+        }
+        assert_eq!(read_beside(Round::First(ms(0)), true), Some(ms(0)));
+        assert_eq!(read_beside(Round::First(ms(0)), false), None);
     }
 }

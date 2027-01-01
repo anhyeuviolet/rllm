@@ -9,7 +9,7 @@
 use rllm_pool::Refusal;
 use rllm_runtime::{
     Result, RuntimeError,
-    engine::{Engine, Event, Job, Next, Opened, Rejected, Runner, Taken},
+    engine::{Engine, Event, Job, Next, Opened, Rejected, Round, Runner, Taken},
     kv,
     kv_format::KvFormat,
     model::{Feed, KvOptions, Model, Progress, Session, limits_for},
@@ -65,12 +65,8 @@ impl Runner for Noting<'_, '_> {
     ) -> Result<Progress> {
         Runner::read(&mut self.model, session, rest, sampling, random)
     }
-    fn next(
-        &mut self,
-        batch: &mut [Next<'_, Session>],
-        beside: std::time::Duration,
-    ) -> Vec<Result<Vec<u32>>> {
-        Runner::next(&mut self.model, batch, beside)
+    fn next(&mut self, batch: &mut [Next<'_, Session>], round: Round) -> Vec<Result<Vec<u32>>> {
+        Runner::next(&mut self.model, batch, round)
     }
     fn close(&mut self, id: u64, session: Session) {
         if let Some(digests) = &mut self.digests {

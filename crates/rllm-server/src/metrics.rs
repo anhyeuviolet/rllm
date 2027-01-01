@@ -341,6 +341,10 @@ pub struct Metrics {
     pub held_up_nanos: AtomicU64,
     /// Whether the engine still reads prompts between two chunks of another.
     pub may_between: AtomicBool,
+    /// Further rounds that answers to such prompts drew before the next chunk of another, and how
+    /// many tokens of an answer may be drawn so now (`--between-answer-tokens`).
+    pub between_answer_rounds: AtomicU64,
+    pub between_answer_tokens: AtomicU64,
     /// Requests whose answers had to have a form ([`crate::constrain`]). Shown from the first on.
     pub formed: AtomicU64,
     /// Steps in which such an answer had less to choose from than its form allows, because all of
@@ -610,6 +614,18 @@ impl Metrics {
             out,
             "# TYPE {name} gauge\n{name}{{engine=\"0\",model_name=\"{model}\"}} {may}\n"
         );
+        let name = "rllm:between_answer_tokens";
+        let _ = writeln!(
+            out,
+            "# HELP {name} An answer whose prompt was read between two chunks of a long one is drawn \
+             ahead of the next chunks until it has so many tokens (--between-answer-tokens). 0 while \
+             no prompt may be read so."
+        );
+        let tokens = self.between_answer_tokens.load(Relaxed);
+        let _ = write!(
+            out,
+            "# TYPE {name} gauge\n{name}{{engine=\"0\",model_name=\"{model}\"}} {tokens}\n"
+        );
         let mut put = |name: &str, kind: &str, value: &dyn Display| {
             let _ = write!(
                 out,
@@ -635,6 +651,11 @@ impl Metrics {
             ("rllm:ignored_fields_total", "counter", &self.ignored_fields),
             ("rllm:prompts_read_ahead_total", "counter", &self.ahead),
             ("rllm:prompts_read_between_total", "counter", &self.between),
+            (
+                "rllm:between_answer_rounds_total",
+                "counter",
+                &self.between_answer_rounds,
+            ),
         ] {
             put(name, kind, &value.load(Relaxed));
         }

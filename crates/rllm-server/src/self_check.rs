@@ -14,7 +14,7 @@ use crate::{
 };
 use rllm_runtime::{
     RuntimeError,
-    engine::{Next, RequestFlags},
+    engine::{Next, RequestFlags, Round},
     governor::Text,
     kv_format::KvFormat,
     loader::read_manifest_and_placement,
@@ -533,7 +533,7 @@ impl Question {
                 random: &mut random,
             }];
             let drawn = model
-                .next(&mut next, Duration::ZERO)
+                .next(&mut next, Round::First(Duration::ZERO))
                 .pop()
                 .expect("one session, one slice")?;
             if let Some(gaps) = gaps.as_deref_mut() {

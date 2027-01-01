@@ -31,6 +31,25 @@
 //! 16 x 0.162 + 128 x 0.017 = 4.8 s later in all. Simulated: 260K behind three prompts of 3K is
 //! 0.65 s later when they answer with a token, and 2.4 s when each answers with 4,000.
 //!
+//! The chunks of the one that is read may also wait for further rounds: those that an answer draws
+//! ahead of them whose prompt was read between ([`super::Engine::set_between_answer_tokens`]). They
+//! have an account of their own, with the same bound: each costs the prompt [`FURTHER`] parts of a
+//! chunk, and no more of them come than it can take ([`further`]). So however many short prompts
+//! come, one prompt waits for 128 such rounds at most. At 17 ms a round that is 2.2 s on top of the
+//! above, and it can be more: the 17 ms are of a round beside a read, whose drafts are held short,
+//! and a further one drafts to the full depth and takes longer when several answers draw in it. Who
+//! goes ahead does not depend on that account.
+//!
+//! All others that draw have their next slice after these rounds, and those that the prompt passed
+//! wait for it that much longer. None of them is charged for it. Once a prompt that is read between
+//! has opened, its chunks wait for none: no further round comes until it has its first token. One
+//! that is submitted while such rounds are drawn opens after them.
+//!
+//! Measured with a prompt of 3K sent 1 s after one of 220K: its answer of 200 tokens ends after
+//! 1.4 s, where it took 8.3 s with one round a chunk, and the long one has its first token no later
+//! than before. With an answer of 1,500 tokens, 512 of them drawn so, the long one is 2.6 s later
+//! than alone, where it was 1.2 s.
+//!
 //! What is kept of a prompt that is passed stays in the store until it opens, or nobody passes it
 //! ([`super::Runner::pass`]).
 //!
@@ -44,6 +63,9 @@ const PARTS: usize = 16;
 pub const MOST: usize = 16;
 /// They hold it up by this share of its own reading at most: one part in so many.
 pub const SHARE: usize = 4;
+/// What a further round costs the prompt whose next chunk waits for it, in parts of a chunk: on the
+/// reference machine a round takes about 0.01 s and a chunk 0.11 s.
+const FURTHER: usize = 2;
 
 /// The order in which prompts that wait are read. An engine begins with that of arrival, by which
 /// the tools of `tools/target` measure; the server asks for `Between` unless told otherwise.
@@ -80,6 +102,9 @@ pub struct Passes {
     /// Prompts that opened between two chunks of another, counted alike. One that went ahead of
     /// others that waited as well counts in `ahead` too.
     pub between: u64,
+    /// Further rounds that answers to such prompts drew before the next chunk of another
+    /// ([`super::Engine::set_between_answer_tokens`]).
+    pub further: u64,
     /// The longest that one prompt waited for such others to be read, all of them together, in the
     /// queue and between its own chunks. Not by how much its own reading is slower while they draw.
     pub longest: std::time::Duration,
@@ -97,6 +122,12 @@ pub(super) fn cost(len: usize, known: usize) -> usize {
 /// What others may cost a prompt of cost `own` at most.
 pub(super) fn bound(own: usize) -> usize {
     (own / SHARE).min(MOST * PARTS)
+}
+
+/// What further rounds cost a prompt of cost `own` with one more, if they cost it `so_far`. None if
+/// it cannot take one more: it gives as much for all of them as for the prompts that go ahead of it.
+pub(super) fn further(own: usize, so_far: usize) -> Option<usize> {
+    Some(so_far + FURTHER).filter(|&cost| cost <= bound(own))
 }
 
 /// A prompt in the row that [`next`] chooses from.
@@ -163,6 +194,28 @@ mod tests {
         assert_eq!(bound(chunks(43)), 43 * PARTS / 4);
         assert_eq!(bound(chunks(128)), MOST * PARTS);
         assert_eq!(bound(chunks(3)), 12);
+    }
+
+    /// A quarter of its own reading at most, and never more than 128 rounds.
+    #[test]
+    fn a_prompt_waits_for_so_many_further_rounds() {
+        let rounds = |own: usize| {
+            let (mut cost, mut rounds) = (0, 0);
+            while let Some(more) = further(own, cost) {
+                assert_eq!(more, cost + FURTHER);
+                (cost, rounds) = (more, rounds + 1);
+            }
+            assert!(cost <= bound(own) && cost + FURTHER > bound(own));
+            rounds
+        };
+        assert_eq!(rounds(chunks(1)), 2);
+        assert_eq!(rounds(chunks(43)), 86);
+        assert_eq!(rounds(chunks(64)), 128);
+        assert_eq!(rounds(chunks(512)), 128);
+        // A bound that is no whole number of rounds: 17 parts.
+        assert_eq!(rounds(4 * PARTS + 4), 8);
+        // Nothing of 7 parts or fewer, which no prompt has.
+        assert_eq!(rounds(7), 0);
     }
 
     #[test]

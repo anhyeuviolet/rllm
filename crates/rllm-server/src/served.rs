@@ -7,20 +7,20 @@ use crate::{
 use rllm_pool::Refusal;
 use rllm_runtime::{
     Result,
-    engine::{Next, Opened, Prompt, RequestFlags, Runner},
+    engine::{Next, Opened, Prompt, RequestFlags, Round, Runner},
     model::{DraftReport, FrontCounters, FrontState, FrontTurn, PassedBy, PrefixStats, Progress},
     steer::Steer,
 };
 #[cfg(feature = "testing")]
 use rllm_runtime::{engine::RequestPoke, model::Poke};
 use rllm_text::sampler::{Random, Sampling};
-#[cfg(feature = "testing")]
-use std::sync::mpsc;
 use std::{
     collections::{HashMap, HashSet},
     sync::Arc,
-    time::{Duration, Instant},
+    time::Instant,
 };
+#[cfg(feature = "testing")]
+use std::{sync::mpsc, time::Duration};
 
 /// When a request came, as the engine thread learns it.
 #[derive(Debug, Clone, Copy)]
@@ -469,7 +469,7 @@ impl<R: Runner + Pipe> Runner for Served<R> {
     fn next(
         &mut self,
         batch: &mut [Next<'_, Self::Session>],
-        beside: Duration,
+        round: Round,
     ) -> Vec<Result<Vec<u32>>> {
         let mut inner: Vec<Next<'_, R::Session>> = batch
             .iter_mut()
@@ -483,7 +483,7 @@ impl<R: Runner + Pipe> Runner for Served<R> {
                 random: &mut *n.random,
             })
             .collect();
-        self.inner.next(&mut inner, beside)
+        self.inner.next(&mut inner, round)
     }
 
     fn steer(&mut self, session: &mut Self::Session, steer: Steer) -> Result<()> {

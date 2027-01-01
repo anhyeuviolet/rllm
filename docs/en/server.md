@@ -56,10 +56,11 @@ Run `rllm-server --help` for the complete, up-to-date list.
 | `--kv-pages N` | full contexts for all sessions, or what fits on the card | Number of 2 MiB KV cache pages shared by all sessions |
 | `--mtp` | off | Enable token drafts. Answers stay identical |
 | `--prefix-cache-gib N` | 16 | Host memory for the prefix cache |
-| `--read-order NAME` | `between` | Lets a short prompt go ahead of much longer queued prompts, and reads it between two chunks of a much longer prompt that is already being read. `short`: only ahead of queued prompts. `arrival`: first come, first served. All together, others can hold a long prompt up by about a quarter of its own chunks, and by about 16 chunks of 2,048 tokens at most |
+| `--read-order NAME` | `between` | Lets a short prompt go ahead of much longer queued prompts, and reads it between two chunks of a much longer prompt that is already being read. `short`: only ahead of queued prompts. `arrival`: first come, first served. All together, others can hold a long prompt up by about a quarter of its own chunks, and by about 16 chunks of 2,048 tokens at most; the rounds of `--between-answer-tokens` come on top |
+| `--between-answer-tokens N` | 256 | With `--read-order between`: when a short prompt was read between two chunks of a longer one, the first N tokens of its answer go ahead of the next chunks too, instead of one round per chunk. The longer prompt waits for at most 128 such rounds in all, and for fewer if it has less than 64 chunks: at 17 ms a round, 128 rounds are about 2.2 s, and more when several answers draw. Every other request that is generating waits for these rounds too: its next tokens come after them. No such round comes while another short prompt is being read in between. `0` turns this off |
 | `--drain SECONDS` | 30 | Time allowed for running requests to finish on shutdown |
 
-If three prompts in a row fail while being read between two chunks of another, the server goes on as with `--read-order short` until it is restarted: it says so in its log, and `rllm:read_between_enabled` in `/metrics` goes from 1 to 0.
+If three prompts in a row fail while being read between two chunks of another, the server goes on as with `--read-order short` until it is restarted: it says so in its log, `rllm:read_between_enabled` in `/metrics` goes from 1 to 0, and `rllm:between_answer_tokens` goes to 0.
 
 A single request can disable drafts with the `x-rllm-mtp: off` header. This is useful for comparisons.
 
@@ -83,4 +84,4 @@ On a 48 GB card, this holds 786,432 tokens of KV cache in FP8, exactly three ful
 - **Privacy.** Logs record a line or two per request with counts and timings, never the text the client sent.
 - **Exposure.** There is no TLS, only one shared key, and `/health` and `/metrics` are unauthenticated. Put a reverse proxy in front of the server before exposing it to others.
 
-Useful metrics to watch in `/metrics`: `vllm:num_requests_running`, `vllm:num_requests_waiting`, `vllm:kv_cache_usage_perc`, and `rllm:mtp_faults_total`. `rllm:prompts_read_ahead_total` counts the prompts that went ahead of queued ones, `rllm:prompts_read_between_total` those read between two chunks of another, and `rllm:prompt_held_up_seconds_max` is the longest that one prompt was held up by them.
+Useful metrics to watch in `/metrics`: `vllm:num_requests_running`, `vllm:num_requests_waiting`, `vllm:kv_cache_usage_perc`, and `rllm:mtp_faults_total`. `rllm:prompts_read_ahead_total` counts the prompts that went ahead of queued ones, `rllm:prompts_read_between_total` those read between two chunks of another, and `rllm:prompt_held_up_seconds_max` is the longest that one prompt was held up by them. `rllm:between_answer_rounds_total` counts the rounds in which the answer to a prompt read in between went ahead of the next chunk, and `rllm:between_answer_tokens` is the `N` of `--between-answer-tokens` in use.

@@ -102,6 +102,15 @@ fn enabled(server: &Server) -> u64 {
     server.metric("rllm:read_between_enabled")
 }
 
+/// Rounds that answers drew ahead of a chunk so far, and the tokens of an answer that may be.
+fn answered_ahead(server: &Server) -> [u64; 2] {
+    [
+        "rllm:between_answer_rounds_total",
+        "rllm:between_answer_tokens",
+    ]
+    .map(|n| server.metric(n))
+}
+
 /// Sends a short prompt, which fails.
 fn fails(server: &Server) {
     let mut short = prompt(SHORT);
@@ -167,6 +176,48 @@ fn a_short_prompt_is_read_between_two_chunks_of_a_long_one() {
             ("short", "between")
         };
         assert_eq!((passed(&server, yes), passed(&server, no)), (one, [0, 0]));
+        server.stop();
+    }
+}
+
+/// Drawn token by token, the short answer goes ahead of the next chunks of the long prompt, unless it
+/// may not or its prompt was not read between. It says the same in any case.
+#[test]
+fn the_first_tokens_of_a_short_answer_go_ahead_of_the_next_chunk() {
+    let want = [
+        alone(FIRST, TEXT, &prompt(LONG)),
+        alone(LATER, TEXT, &prompt(SHORT)),
+    ];
+    // The tokens that may, what the server says of them, and the most rounds that come. One round
+    // comes before each chunk in any case: of three tokens the read draws one, that round the next,
+    // and the third is left to a further one.
+    for (order, tokens, says, most) in [
+        (ReadOrder::Between, 256, 256, 48),
+        (ReadOrder::Between, 3, 3, 1),
+        (ReadOrder::Between, 0, 0, 0),
+        (ReadOrder::Short, 256, 0, 0),
+    ] {
+        let case = format!("{order:?} {tokens}");
+        let setup = Setup {
+            between_answer: tokens,
+            ..setup(order, FIRST)
+        };
+        let server = Server::start(setup, |m| {
+            m.then(&tokenizer(), LATER);
+            m.front = Some(FakeFront::new(10));
+            m.read_time = READ;
+        });
+        let first = long(&server);
+        let short = receive(server.open(TEXT, &prompt(SHORT)));
+        same(&short, &want[1]);
+        same(&receive(first), &want[0]);
+        assert_eq!(between(&server), u64::from(order == ReadOrder::Between));
+        let [rounds, now] = answered_ahead(&server);
+        assert_eq!(now, says, "{case}");
+        assert!(
+            rounds <= most && (rounds > 0) == (most > 0),
+            "{case}: {rounds}"
+        );
         server.stop();
     }
 }
@@ -242,9 +293,10 @@ fn three_failures_between_in_a_row_end_the_reading_between() {
     // The three after the long one do not open.
     let (server, quick) = start_slow(|m| m.fail_open = vec![1, 2, 3]);
     let first = long(&server);
-    assert_eq!(enabled(&server), 1);
+    assert_eq!((enabled(&server), answered_ahead(&server)), (1, [0, 256]));
     (0..3).for_each(|_| fails(&server));
     server.wait("nobody goes between", |s| enabled(s) == 0);
+    server.wait("no answer goes ahead", |s| answered_ahead(s) == [0, 0]);
     // The next ones wait for the long one, and the short one of them still goes ahead of the other.
     let second = server.open(TEXT, &prompt(9 * CHUNK));
     server.wait("one waits", |s| s.waiting() == 1);

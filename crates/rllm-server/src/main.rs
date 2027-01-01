@@ -52,7 +52,15 @@ rllm-server CHECKPOINT --fake [options]    a fixed answer, without a model or a 
                        while those that went ahead draw: up to 4.8 s in all for 260K.
                        between (default): as short, and a short one may also be read between two chunks
                        of a long one that is being read, which stands still meanwhile, within the same
-                       bound; once three in a row fail so, as short for good. arrival: as they came
+                       bound, and the rounds of --between-answer-tokens come on top; once three in a
+                       row fail so, as short until restarted. arrival: as they came
+  --between-answer-tokens N
+                       with --read-order between: an answer whose prompt was read between two chunks
+                       of a long one is drawn ahead of the next chunks until it has N tokens, default
+                       256. The long one waits for these rounds, for 128 in all at most and for fewer
+                       if it has less than 64 chunks: at 17 ms a round 128 are about 2.2 s, and more
+                       when several answers draw. All others that draw wait for them as well. None
+                       comes while another prompt is read so. 0: one round a chunk, as all others
   --timeout SECONDS    longest time for one request, default none
   --keep-alive-secs N  a stream of /v1/chat/completions or /v1/completions that has said nothing for
                        so long says an SSE comment, which clients read over: while its prompt waits or
@@ -84,6 +92,7 @@ struct Args {
     prefixes: usize,
     queue: usize,
     order: ReadOrder,
+    between_answer: usize,
     timeout: Option<Duration>,
     /// Zero for never. Absent: by the context ([`policy::keep_alive`]).
     keep_alive: Option<Duration>,
@@ -144,6 +153,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Option<Args> {
         prefixes: DEFAULT_CAP,
         queue: policy::QUEUE,
         order: ReadOrder::Between,
+        between_answer: policy::BETWEEN_ANSWER,
         timeout: None,
         keep_alive: None,
         drain: Duration::from_secs(30),
@@ -180,6 +190,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Option<Args> {
             "--prefix-cache-gib" => out.prefixes = positive(value()?)?.checked_mul(1 << 30)?,
             "--queue" => out.queue = positive(value()?)?,
             "--read-order" => out.order = value()?.parse().ok()?,
+            "--between-answer-tokens" => out.between_answer = value()?.parse().ok()?,
             "--timeout" => {
                 let seconds = value()?.parse().ok().filter(|&n| n > 0)?;
                 out.timeout = Some(Duration::from_secs(seconds));
@@ -398,6 +409,7 @@ fn run(args: Args) -> Result<(), Failure> {
         end: end.clone(),
         queue: args.queue,
         order: args.order,
+        between_answer: args.between_answer,
         timeout: args.timeout,
         stall: policy::STALL,
         accept: policy::ACCEPT,
@@ -866,6 +878,11 @@ mod tests {
                     || USAGE.contains(&format!("{name} (default): "))
             );
         }
+        let ahead = |line: &str| run(line).unwrap().between_answer;
+        assert_eq!(ahead("c m"), 256);
+        assert!(USAGE.contains("until it has N tokens, default\n                       256."));
+        assert_eq!(ahead("c m --between-answer-tokens 0"), 0);
+        assert_eq!(ahead("c m --between-answer-tokens 512 --queue 3"), 512);
         let card = |ordinal| rllm_cuda::Card {
             ordinal,
             uuid: format!("GPU-{ordinal}"),
@@ -1237,6 +1254,9 @@ mod tests {
             "c m --read-order",
             "c m --read-order shortest",
             "c m --read-order Between",
+            "c m --between-answer-tokens",
+            "c m --between-answer-tokens -1",
+            "c m --between-answer-tokens all",
             "c m --timeout 0",
             "c m --keep-alive-secs",
             "c m --keep-alive-secs -1",

@@ -4,7 +4,7 @@
 //! starts: a later, shorter request never takes room that an earlier one waits for. Each
 //! [`Engine::step`] draws the next slice of every request that is past its prompt, all in one step
 //! of the model, then reads one chunk of one prompt. So a long prompt holds the others up by one
-//! chunk per slice.
+//! chunk per slice, but for the further rounds below.
 //!
 //! A request starts when its reading does, and only then has a slot and KV. Of those at the front of
 //! the queue that have room all together, a short prompt may be read ahead of longer ones, which
@@ -14,6 +14,12 @@
 //! [`ReadOrder::Between`] and a model that can do it, a short prompt may start between two chunks
 //! of a long one, within the same bound. It is read until it draws, and then the long one goes on.
 //! There is never more than one such prompt, so at most two are on their way.
+//!
+//! With one slice per chunk of the long prompt the answer to the short one would be slow. So for its
+//! first tokens it may draw further rounds before the next chunk of the long one
+//! ([`Engine::set_between_answer_tokens`]). The others that draw wait for these rounds, and so does
+//! the long prompt, by a bounded time. None comes while another short prompt is read between, which
+//! would wait for its first token. Each is a call of [`Engine::step`] of its own.
 //!
 //! A slice is one token, or more when the model drafts: then it never goes past what `max_tokens`
 //! leaves, nor on after a token that ends the answer, and its tokens are those that one token at a
@@ -101,6 +107,17 @@ pub struct Next<'s, S> {
     pub random: &'s mut Random,
 }
 
+/// Which round of draws a call of [`Runner::next`] is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Round {
+    /// Of every request that is past its prompt. So long took the chunk of a prompt that was read
+    /// since the last such round, or zero. The card may still be at work on that chunk.
+    First(Duration),
+    /// A further one before the next chunk ([`Engine::set_between_answer_tokens`]). Nothing was read
+    /// since the round before it, so it has the card to itself.
+    Further,
+}
+
 /// A new session and how much of its prompt the model already knows.
 pub struct Opened<S> {
     pub session: S,
@@ -164,13 +181,13 @@ pub trait Runner {
         random: &mut Random,
     ) -> Result<Progress>;
     /// Draws the next slice of up to [`MAX_ROWS`] sessions, in the same order. A slice has at
-    /// least one token and fits into the room its session opened with. `beside` is how long the
-    /// rest of the last step took, the chunk of a prompt that it read: a model that drafts weighs
-    /// its rounds against it.
+    /// least one token and fits into the room its session opened with. `round` says how long the
+    /// chunk of a prompt took that was read before it: a model that drafts weighs its rounds
+    /// against it.
     fn next(
         &mut self,
         batch: &mut [Next<'_, Self::Session>],
-        beside: Duration,
+        round: Round,
     ) -> Vec<Result<Vec<u32>>>;
     /// As [`Runner::open`], for the request that [`Engine::submit_with`] numbered `id`, with what
     /// it asked for in `flags`. A runner without a second card or kept prefixes ignores them, as
@@ -316,7 +333,7 @@ impl Runner for &mut Model<'_> {
         }
         read
     }
-    fn next(&mut self, batch: &mut [Next<'_, Session>], beside: Duration) -> Vec<Result<Vec<u32>>> {
+    fn next(&mut self, batch: &mut [Next<'_, Session>], round: Round) -> Vec<Result<Vec<u32>>> {
         let mut feeds: Vec<Governed<'_>> = batch
             .iter_mut()
             .map(|n| Governed {
@@ -329,7 +346,7 @@ impl Runner for &mut Model<'_> {
                 random: &mut *n.random,
             })
             .collect();
-        Model::step_governed(self, &mut feeds, beside)
+        Model::step_governed(self, &mut feeds, round)
     }
     fn steer(&mut self, session: &mut Session, steer: Steer) -> Result<()> {
         session.set_steer(steer);
@@ -416,6 +433,8 @@ pub enum Event {
 
 struct Running<'a, S> {
     id: u64,
+    /// Its prompt was read between two chunks of another.
+    between: bool,
     job: Job<'a>,
     session: S,
     random: Random,
@@ -428,6 +447,9 @@ struct Running<'a, S> {
     cost: usize,
     /// As in [`Waiting`]: what it lost there, and since then to prompts read between its chunks.
     lost: usize,
+    /// What the further rounds before its chunks cost it, which is not in `lost`: who may go between
+    /// does not depend on it ([`order::further`]).
+    further: usize,
     held_up: Duration,
     /// None before the whole prompt is read.
     drawn: usize,
@@ -437,6 +459,26 @@ struct Running<'a, S> {
     guide: Option<Box<dyn Guide + 'a>>,
     /// How many tokens it may draw until its guide is asked again. All of them without one.
     room: usize,
+}
+
+impl<S> Running<'_, S> {
+    /// Whether it draws in a further round, if the first `tokens` tokens of an answer may.
+    fn goes_ahead(&self, tokens: usize) -> bool {
+        self.between && (1..tokens).contains(&self.drawn)
+    }
+}
+
+/// What the next call of [`Engine::step`] begins with.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+enum Due {
+    /// The round of all that draw.
+    #[default]
+    First,
+    /// A further round, if one may still come. After it more may follow only if it took less than
+    /// this, which is what the first round took less the further ones since.
+    Further(Duration),
+    /// The chunk that waited for those rounds.
+    Chunk,
 }
 
 /// A request in the queue.
@@ -476,7 +518,10 @@ pub struct Engine<'a, R: Runner> {
     /// Up to when the time that prompts are held up is counted ([`Engine::count_held_up`]).
     counted: Instant,
     passes: Passes,
-    /// What the guides may still take in this step.
+    /// As [`Engine::set_between_answer_tokens`].
+    between_answer: usize,
+    due: Due,
+    /// What the guides may still take in this call of [`Engine::step`].
     work: usize,
 }
 
@@ -497,6 +542,8 @@ impl<'a, R: Runner> Engine<'a, R> {
             nobody: false,
             counted: Instant::now(),
             passes: Passes::default(),
+            between_answer: 0,
+            due: Due::First,
             work: 0,
         }
     }
@@ -505,6 +552,15 @@ impl<'a, R: Runner> Engine<'a, R> {
     pub fn set_read_order(&mut self, order: ReadOrder) {
         self.order = order;
         self.nobody = false;
+    }
+
+    /// A request whose prompt was read between two chunks of another draws further rounds before the
+    /// next chunk, until its answer has so many tokens: one in any case, and more while they take
+    /// less than the round of all before them did. None before a chunk of a prompt that is itself
+    /// read between. What they may cost the prompt that waits for them is bounded ([`order`]). At
+    /// first 0: one round a chunk for everyone.
+    pub fn set_between_answer_tokens(&mut self, tokens: usize) {
+        self.between_answer = tokens;
     }
 
     /// What prompts that went ahead of others did so far.
@@ -621,34 +677,105 @@ impl<'a, R: Runner> Engine<'a, R> {
         true
     }
 
-    /// Advances every request. An error ends only the request it belongs to.
+    /// Advances every request: draws a round of all that are past their prompt, then reads a chunk.
+    /// Where further rounds come before that chunk ([`Engine::set_between_answer_tokens`]), this
+    /// call ends after the round of all, each of the next ones is one further round, and the one
+    /// after those reads the chunk. So the caller has its turn after every round. An error ends only
+    /// the request it belongs to.
     pub fn step(&mut self) -> Vec<Event> {
         let mut events = Vec::new();
-        // Those that draw in this step. One whose guide fails does not. Each that has work to do may
-        // take its share of it and what those before it left of theirs.
+        // Also where this call only reads: a prompt that opens in it asks its guide.
         self.work = WORK;
+        match std::mem::take(&mut self.due) {
+            Due::First => {
+                // A prompt that is read now is likely read in the next step too.
+                let beside = std::mem::take(&mut self.read_time);
+                let took = self.draw(Round::First(beside), &mut events);
+                if self.further().is_some() {
+                    self.due = Due::Further(took);
+                    return events;
+                }
+            }
+            Due::Further(left) => {
+                if let Some((i, cost)) = self.further() {
+                    self.running[i].further = cost;
+                    self.passes.further += 1;
+                    let took = self.draw(Round::Further, &mut events);
+                    self.due = match took < left {
+                        true => Due::Further(left - took),
+                        false => Due::Chunk,
+                    };
+                    return events;
+                }
+            }
+            Due::Chunk => {}
+        }
+        // One chunk of one prompt. The one between is read until it draws, then the other goes on.
+        match (self.unread(true), self.unread(false)) {
+            (Some(i), _) => self.read(i, &mut events),
+            (None, Some(i)) => {
+                // One that ends before its first read has not used the step.
+                let next = self.next_between(i);
+                if !next.is_some_and(|(at, cost)| self.open(at, cost, Some(i), &mut events)) {
+                    self.read(i, &mut events);
+                }
+            }
+            (None, None) => self.start(&mut events),
+        }
+        events
+    }
+
+    /// The request whose prompt is on its way: the one that is read `between` two chunks of another,
+    /// or the other.
+    fn unread(&self, between: bool) -> Option<usize> {
+        let mut running = self.running.iter();
+        running.position(|r| r.drawn == 0 && (Some(r.id) == self.between) == between)
+    }
+
+    /// Whether a further round may come now: the request whose prompt waits for it, and what such
+    /// rounds cost that prompt with this one. None if there is no such prompt, nobody to draw, or if
+    /// it can lose no more. Nor while another prompt is read between: that one would wait for its
+    /// first token, and nobody is charged for that.
+    fn further(&self) -> Option<(usize, usize)> {
+        let mut running = self.running.iter();
+        if !running.any(|r| r.goes_ahead(self.between_answer)) || self.unread(true).is_some() {
+            return None;
+        }
+        let i = self.unread(false)?;
+        let r = &self.running[i];
+        Some((i, order::further(r.cost, r.further)?))
+    }
+
+    /// Draws a round, and says how long that took.
+    fn draw(&mut self, round: Round, events: &mut Vec<Event>) -> Duration {
+        let started = Instant::now();
+        let tokens = self.between_answer;
+        let draws = |r: &Running<'_, R::Session>| match round {
+            Round::First(_) => r.drawn > 0,
+            Round::Further => r.goes_ahead(tokens),
+        };
+        // One whose guide fails does not draw. Each that has work to do may take its share of it and
+        // what those before it left of theirs.
         let works = |r: &Running<'_, _>| r.guide.as_ref().is_some_and(|guide| guide.works());
         let mut behind = (self.running.iter())
-            .filter(|r| r.drawn > 0 && works(r))
+            .filter(|r| draws(r) && works(r))
             .count();
         let share = WORK / behind.max(1);
         for i in (0..self.running.len()).rev() {
             let r = &self.running[i];
-            if r.drawn == 0 || r.guide.is_none() {
+            if !draws(r) || r.guide.is_none() {
                 continue;
             }
             behind -= usize::from(works(r));
             if let Err(e) = self.guide(i, share * behind) {
-                self.end(i, Err(e), &mut events);
+                self.end(i, Err(e), events);
             }
         }
         let mut ids = Vec::new();
-        // A prompt that is read now is likely read in the next step too.
-        let beside = std::mem::take(&mut self.read_time);
         let mut batch: Vec<_> = self
             .running
             .iter_mut()
-            .filter(|r| r.drawn > 0)
+            .filter(|r| draws(r))
             .map(|r| {
                 ids.push(r.id);
                 Next {
@@ -664,7 +791,7 @@ impl<'a, R: Runner> Engine<'a, R> {
             .collect();
         let mut drawn = Vec::new();
         for part in batch.chunks_mut(MAX_ROWS) {
-            drawn.extend(self.runner.next(part, beside));
+            drawn.extend(self.runner.next(part, round));
         }
         debug_assert_eq!(drawn.len(), ids.len());
         for (id, drawn) in ids.into_iter().zip(drawn) {
@@ -672,26 +799,10 @@ impl<'a, R: Runner> Engine<'a, R> {
             let i = found.expect("only this loop ends requests");
             match drawn.and_then(|slice| take(&mut self.running[i], &slice)) {
                 Ok(None) => {}
-                ended => self.end(i, ended, &mut events),
+                ended => self.end(i, ended, events),
             }
         }
-        // One chunk of one prompt. The one between is read until it draws, then the other goes on.
-        let unread = |between: bool| {
-            let mut running = self.running.iter();
-            running.position(|r| r.drawn == 0 && (Some(r.id) == self.between) == between)
-        };
-        match (unread(true), unread(false)) {
-            (Some(i), _) => self.read(i, &mut events),
-            (None, Some(i)) => {
-                // One that ends before its first read has not used the step.
-                let next = self.next_between(i);
-                if !next.is_some_and(|(at, cost)| self.open(at, cost, Some(i), &mut events)) {
-                    self.read(i, &mut events);
-                }
-            }
-            (None, None) => self.start(&mut events),
-        }
-        events
+        started.elapsed()
     }
 
     /// Asks the guide of request `i`, if it has one, what its next draw has to heed. `kept`: the
@@ -936,6 +1047,7 @@ impl<'a, R: Runner> Engine<'a, R> {
         let random = Random::new(job.seed);
         self.running.push(Running {
             id,
+            between: reading.is_some(),
             job,
             session: opened.session,
             random,
@@ -944,6 +1056,7 @@ impl<'a, R: Runner> Engine<'a, R> {
             cached,
             cost: own,
             lost,
+            further: 0,
             held_up,
             drawn: 0,
             text: Text::default(),
@@ -1860,9 +1973,9 @@ mod tests {
         fn next(
             &mut self,
             batch: &mut [Next<'_, Self::Session>],
-            beside: Duration,
+            round: Round,
         ) -> Vec<Result<Vec<u32>>> {
-            self.fake.next(batch, beside)
+            self.fake.next(batch, round)
         }
         fn close(&mut self, id: u64, session: Self::Session) {
             self.fake.close(id, session);
@@ -1942,9 +2055,9 @@ mod tests {
         fn next(
             &mut self,
             batch: &mut [Next<'_, Self::Session>],
-            beside: Duration,
+            round: Round,
         ) -> Vec<Result<Vec<u32>>> {
-            self.0.next(batch, beside)
+            self.0.next(batch, round)
         }
         fn close(&mut self, id: u64, session: Self::Session) {
             self.0.close(id, session);
@@ -2464,7 +2577,7 @@ mod tests {
         fn next(
             &mut self,
             batch: &mut [Next<'_, Self::Session>],
-            _: Duration,
+            _: Round,
         ) -> Vec<Result<Vec<u32>>> {
             batch.iter().map(|_| Ok(vec![1])).collect()
         }
@@ -3459,22 +3572,479 @@ mod tests {
         fn next(
             &mut self,
             batch: &mut [Next<'_, Self::Session>],
-            beside: Duration,
+            round: Round,
         ) -> Vec<Result<Vec<u32>>> {
-            self.0.next(batch, beside)
+            self.0.next(batch, round)
         }
         fn close(&mut self, id: u64, session: Self::Session) {
             self.0.close(id, session);
         }
     }
 
-    /// The answers are those of the same requests read one after the other, with drafts and without.
+    /// A step of an engine with further rounds. If some may follow, the clock lets them go on for
+    /// `left` from now, whatever it said: with zero one more comes, and with `MAX` it ends none.
+    fn step_for(e: &mut Engine<'_, Fake>, left: Duration) -> Vec<Event> {
+        let events = e.step();
+        if let Due::Further(most) = &mut e.due {
+            *most = left;
+        }
+        events
+    }
+
+    /// The rounds since the last call: whether each was a further one, and who drew in it.
+    fn drew(e: &mut Engine<'_, Fake>) -> Vec<(bool, Vec<u32>)> {
+        let drew = std::mem::take(&mut e.runner_mut().drew);
+        let drew = drew.into_iter();
+        drew.map(|(round, who)| (round == Round::Further, who))
+            .collect()
+    }
+
+    /// Tokens that are read of the prompt of request `id`.
+    fn read_of(e: &Engine<'_, Fake>, id: u64) -> usize {
+        e.running.iter().find(|r| r.id == id).unwrap().read
+    }
+
+    /// Three requests, of which the first `tokens` tokens of an answer may go ahead: 9 drew three
+    /// tokens, of the 43 chunks of 1 one is read, and 2 was read between and drew one token.
+    /// The answer of 2 takes `answer` tokens.
+    fn one_went_between(
+        tokens: usize,
+        answer: usize,
+    ) -> (Engine<'static, Fake>, [u64; 3], [Log; 3]) {
+        let mut e = between_engine(4, 1000);
+        e.set_between_answer_tokens(tokens);
+        let mut logs = Vec::new();
+        let ids = [(9, 10, 80), (1, 43 * CHUNK, 2), (2, 10, answer)].map(|(name, len, answer)| {
+            let (job, log) = named(name, len, answer);
+            logs.push(log);
+            let id = e.submit(job).unwrap();
+            assert!(matches!(e.step()[..], [Event::Started { .. }]));
+            id
+        });
+        assert_eq!(drew(&mut e), [(false, vec![9]), (false, vec![9])]);
+        assert_eq!((read_of(&e, ids[1]), e.passes().between), (CHUNK, 1));
+        let logs: [Log; 3] = logs.try_into().unwrap();
+        assert_eq!(logs.each_ref().map(|log| log.borrow().len()), [3, 0, 1]);
+        (e, ids, logs)
+    }
+
+    /// Each call is one thing: the round of all, which has the time of the chunk before it, a further
+    /// round, or the chunk. Who was not read between draws one token a chunk, as ever.
+    #[test]
+    fn only_an_answer_whose_prompt_went_between_draws_further_rounds() {
+        let (mut e, ids, logs) = one_went_between(100, 20);
+        for chunks in 1..6 {
+            let beside = Duration::from_millis(7);
+            e.read_time = beside;
+            assert!(step_for(&mut e, Duration::ZERO).is_empty());
+            assert_eq!(e.runner().drew, [(Round::First(beside), vec![9, 2])]);
+            assert!(step_for(&mut e, Duration::ZERO).is_empty());
+            assert_eq!(drew(&mut e), [(false, vec![9, 2]), (true, vec![2])]);
+            assert_eq!(read_of(&e, ids[1]), chunks * CHUNK);
+            assert!(step_for(&mut e, Duration::ZERO).is_empty());
+            assert!(drew(&mut e).is_empty());
+            assert_eq!(read_of(&e, ids[1]), (chunks + 1) * CHUNK);
+            assert!(e.read_time > Duration::ZERO);
+        }
+        assert_eq!(logs.each_ref().map(|log| log.borrow().len()), [8, 0, 11]);
+        assert_eq!(e.passes().further, 5);
+        run(&mut e);
+        assert_eq!(*logs[1].borrow(), [2, 3]);
+        assert_eq!(*logs[2].borrow(), (3..23).collect::<Vec<u32>>());
+        left_nothing(&e);
+    }
+
+    #[test]
+    fn without_the_setting_or_a_prompt_that_waits_no_further_round_comes() {
+        // The first token is drawn by the read, so one token is none.
+        for tokens in [0, 1] {
+            let (mut e, _, logs) = one_went_between(tokens, 90);
+            for _ in 0..42 {
+                assert!(logs[1].borrow().is_empty());
+                assert!(step_for(&mut e, Duration::MAX).is_empty());
+                assert_eq!(drew(&mut e), [(false, vec![9, 2])]);
+            }
+            assert_eq!(*logs[1].borrow(), [2]);
+            assert_eq!(e.passes().further, 0);
+        }
+        // Nobody waits for a chunk, as the long one left.
+        let (mut e, ids, logs) = one_went_between(100, 20);
+        assert!(e.cancel(ids[1]));
+        for _ in 0..5 {
+            assert!(step_for(&mut e, Duration::MAX).is_empty());
+            assert_eq!(drew(&mut e), [(false, vec![9, 2])]);
+        }
+        assert_eq!((logs[2].borrow().len(), e.passes().further), (6, 0));
+    }
+
+    /// Until the answer has as many tokens as may go ahead. A slice of several may go past that.
+    #[test]
+    fn further_rounds_end_with_the_first_tokens_of_an_answer() {
+        for (slice, tokens, further) in [(1, 8, 6), (3, 8, 2), (3, 7, 1), (1, 2, 0)] {
+            let (mut e, ids, logs) = one_went_between(tokens, 90);
+            e.runner_mut().slice = slice;
+            let mut calls = 0;
+            while read_of(&e, ids[1]) == CHUNK {
+                step_for(&mut e, Duration::MAX);
+                calls += 1;
+            }
+            // The chunk has a call of its own only after further rounds.
+            assert_eq!(calls, 1 + further + usize::from(further > 0));
+            assert_eq!(logs[2].borrow().len(), 1 + slice * (1 + further));
+            drew(&mut e);
+            for chunks in 3..6 {
+                step_for(&mut e, Duration::MAX);
+                assert_eq!(drew(&mut e), [(false, vec![9, 2])]);
+                assert_eq!(read_of(&e, ids[1]), chunks * CHUNK);
+            }
+            assert_eq!(e.passes().further as usize, further, "{slice} {tokens}");
+        }
+    }
+
+    /// A prompt of 16 chunks can wait for 32 further rounds, whoever draws them, and for the reading
+    /// of four chunks as before. The next long prompt has an account of its own.
+    #[test]
+    fn a_long_prompt_waits_for_so_many_further_rounds_however_many_go_between() {
+        let mut e = between_engine(6, 1000);
+        e.set_between_answer_tokens(1000);
+        let long = e.submit(named(1, 16 * CHUNK, 1).0).unwrap();
+        e.step();
+        let (first, log_first) = named(100, 10, 98);
+        e.submit(first).unwrap();
+        assert!(matches!(e.step()[..], [Event::Started { .. }]));
+        let mut calls = 0;
+        while read_of(&e, long) == CHUNK {
+            assert!(step_for(&mut e, Duration::MAX).is_empty());
+            calls += 1;
+        }
+        assert_eq!((calls, e.passes().further), (1 + 32 + 1, 32));
+        assert_eq!(log_first.borrow().len(), 1 + 1 + 32);
+        let account = |e: &Engine<'_, Fake>, id| {
+            let r = e.running.iter().find(|r| r.id == id).unwrap();
+            (r.further, r.lost)
+        };
+        assert_eq!(account(&e, long), (64, order::cost(1, 0)));
+        // Another goes between, which the further rounds do not keep from it, and draws none.
+        e.submit(named(200, 10, 98).0).unwrap();
+        assert!(matches!(
+            step_for(&mut e, Duration::MAX)[..],
+            [Event::Started { .. }]
+        ));
+        assert_eq!(account(&e, long), (64, 2 * order::cost(1, 0)));
+        drew(&mut e);
+        for chunks in 3..16 {
+            step_for(&mut e, Duration::MAX);
+            assert_eq!(drew(&mut e), [(false, vec![100, 200])]);
+            assert_eq!(read_of(&e, long), chunks * CHUNK);
+        }
+        let next = e.submit(named(1, 16 * CHUNK, 1).0).unwrap();
+        // The last chunk of the long one, which draws its only token, then the first of the next.
+        let done = step_for(&mut e, Duration::MAX);
+        assert!(matches!(done[..], [Event::Done { id, .. }] if id == long));
+        step_for(&mut e, Duration::MAX);
+        assert_eq!((read_of(&e, next), e.passes().further), (CHUNK, 32));
+        while read_of(&e, next) == CHUNK {
+            step_for(&mut e, Duration::MAX);
+        }
+        assert_eq!((account(&e, next), e.passes().further), ((64, 0), 64));
+        run(&mut e);
+        left_nothing(&e);
+    }
+
+    /// The guide of who draws in a further round is asked before it and has all the work of a round.
+    /// No other is asked. One that fails there ends its own request, and the long one is read on.
+    #[test]
+    fn a_guide_is_asked_in_a_further_round_too() {
+        let start = |one: Box<dyn Guide>, two: Box<dyn Guide>| {
+            let mut e = between_engine(4, 1000);
+            e.runner_mut().steers = true;
+            e.set_between_answer_tokens(100);
+            let (a, log_a) = named(9, 10, 50);
+            e.submit_guided(a, alone(), Some(one)).unwrap();
+            e.step();
+            let long = e.submit(named(1, 43 * CHUNK, 2).0).unwrap();
+            e.step();
+            let (b, log_b) = named(2, 10, 50);
+            let b = e.submit_guided(b, alone(), Some(two)).unwrap();
+            e.step();
+            drew(&mut e);
+            (e, long, b, [log_a, log_b])
+        };
+        let (one, seen_one) = guide(&[&[20], &[21], &[22], &[23], &[24]]);
+        let (two, seen_two) = guide(&[&[7], &[8], &[9]]);
+        let (mut e, long, b, logs) = start(one.unwrap(), two.unwrap());
+        assert!(step_for(&mut e, Duration::MAX).is_empty());
+        assert!(step_for(&mut e, Duration::MAX).is_empty());
+        assert_eq!(drew(&mut e), [(false, vec![9, 2]), (true, vec![2])]);
+        assert_eq!(*logs[1].borrow(), [7, 8, 9]);
+        assert_eq!(*seen_two.borrow(), [7, 8, 9]);
+        // Its script ends.
+        let failed = step_for(&mut e, Duration::MAX);
+        assert!(matches!(failed[..], [Event::Failed { id, .. }] if id == b));
+        assert_eq!((drew(&mut e), read_of(&e, long)), (vec![], CHUNK));
+        assert!(step_for(&mut e, Duration::MAX).is_empty());
+        assert_eq!((drew(&mut e), read_of(&e, long)), (vec![], 2 * CHUNK));
+        assert_eq!(*logs[0].borrow(), [20, 21, 22, 23]);
+        assert_eq!(*seen_one.borrow(), [20, 21, 22, 23]);
+
+        let given: [Rc<RefCell<Vec<usize>>>; 2] = Default::default();
+        let [one, two] = given.each_ref().map(|given| {
+            let given = Rc::clone(given);
+            Box::new(Eager { most: WORK, given }) as Box<dyn Guide>
+        });
+        let (mut e, ..) = start(one, two);
+        for _ in 0..3 {
+            step_for(&mut e, Duration::MAX);
+        }
+        let given = given.map(|given| given.borrow().clone());
+        // In the read of its prompt and two rounds alone, and in one with the other.
+        assert_eq!(given[0].len(), 4);
+        assert!(given[1][1].abs_diff(WORK / 2) < 2, "{given:?}");
+        assert_eq!(given[1][2..], [WORK, WORK]);
+    }
+
+    /// A call that only reads the chunk after further rounds gives the guide of a prompt that opens in
+    /// it all the work of a step, whatever the guides of those rounds took.
+    #[test]
+    fn a_prompt_that_opens_after_further_rounds_has_all_the_work() {
+        let mut e = between_engine(4, 1000);
+        e.runner_mut().steers = true;
+        e.set_between_answer_tokens(100);
+        e.submit(named(1, 43 * CHUNK, 2).0).unwrap();
+        e.step();
+        let submit = |e: &mut Engine<'static, Fake>, name| {
+            let given = Rc::<RefCell<Vec<usize>>>::default();
+            let guide = Box::new(Eager {
+                most: WORK,
+                given: Rc::clone(&given),
+            });
+            e.submit_guided(named(name, 10, 50).0, alone(), Some(guide))
+                .unwrap();
+            given
+        };
+        let first = submit(&mut e, 2);
+        e.step();
+        step_for(&mut e, Duration::ZERO);
+        step_for(&mut e, Duration::ZERO);
+        // The further round took all there was.
+        assert_eq!((first.borrow()[2], e.work, e.due), (WORK, 0, Due::Chunk));
+        let second = submit(&mut e, 3);
+        let events = step_for(&mut e, Duration::ZERO);
+        assert!(matches!(events[..], [Event::Started { .. }]));
+        assert_eq!(*second.borrow(), [WORK]);
+    }
+
+    /// Another prompt is read between while an answer may still go ahead: its chunks wait for no
+    /// further round. Once it draws, both go ahead. Here the long prompt passed nobody, and then the
+    /// longest time that one was held up has nothing of the further rounds.
+    #[test]
+    fn no_further_round_comes_while_another_prompt_is_read_between() {
+        let (mut e, ids, logs) = one_went_between(100, 60);
+        e.runner_mut().draw_time = Duration::from_millis(2);
+        let before = e.passes().longest;
+        for _ in 0..2 {
+            assert!(step_for(&mut e, Duration::ZERO).is_empty());
+        }
+        assert_eq!(e.passes().further, 1);
+        let (other, log) = named(3, 3 * CHUNK, 60);
+        let other = e.submit(other).unwrap();
+        let events = step_for(&mut e, Duration::MAX);
+        assert!(matches!(events[..], [Event::Started { id, .. }] if id == other));
+        assert_eq!((e.between, e.passes().longest), (Some(other), before));
+        drew(&mut e);
+        for _ in 0..2 {
+            assert!(log.borrow().is_empty());
+            assert!(step_for(&mut e, Duration::MAX).is_empty());
+            assert_eq!(drew(&mut e), [(false, vec![9, 2])]);
+        }
+        assert_eq!((&log.borrow()[..], e.between), (&[4][..], None));
+        assert_eq!(e.passes().further, 1);
+        assert!(logs[2].borrow().len() < 100);
+        let longest = e.passes().longest;
+        assert!(longest > before);
+        for _ in 0..5 {
+            assert!(step_for(&mut e, Duration::MAX).is_empty());
+        }
+        let mut want = vec![(false, vec![9, 2, 3])];
+        want.extend(vec![(true, vec![2, 3]); 4]);
+        assert_eq!(drew(&mut e), want);
+        assert_eq!(read_of(&e, ids[1]), CHUNK);
+        e.count_held_up(Instant::now());
+        assert_eq!(e.passes().longest, longest);
+        run(&mut e);
+        left_nothing(&e);
+    }
+
+    /// Between two rounds the engine is told to hold, which keeps nobody who started from going on,
+    /// or that no answer goes ahead any more, so the next call reads the chunk. Every token is drawn
+    /// once.
+    #[test]
+    fn a_hold_or_a_new_setting_between_two_rounds_loses_nothing() {
+        let ends = |mut e: Engine<'static, Fake>, logs: [Log; 3]| {
+            run(&mut e);
+            assert_eq!(*logs[0].borrow(), (10..90).collect::<Vec<u32>>());
+            assert_eq!(*logs[1].borrow(), [2, 3]);
+            assert_eq!(*logs[2].borrow(), (3..23).collect::<Vec<u32>>());
+            left_nothing(&e);
+        };
+        let (mut e, ids, logs) = one_went_between(100, 20);
+        step_for(&mut e, Duration::ZERO);
+        assert_eq!(e.due, Due::Further(Duration::ZERO));
+        drew(&mut e);
+        e.submit(named(3, 10, 1).0).unwrap();
+        e.set_hold(true);
+        assert!(step_for(&mut e, Duration::ZERO).is_empty());
+        assert_eq!(drew(&mut e), [(true, vec![2])]);
+        assert_eq!(read_of(&e, ids[1]), CHUNK);
+        assert!(step_for(&mut e, Duration::ZERO).is_empty());
+        assert!(drew(&mut e).is_empty());
+        assert_eq!((read_of(&e, ids[1]), e.waiting()), (2 * CHUNK, 1));
+        e.set_hold(false);
+        ends(e, logs);
+
+        for calls in [1, 3] {
+            let (mut e, ids, logs) = one_went_between(100, 20);
+            for _ in 0..calls {
+                step_for(&mut e, Duration::MAX);
+            }
+            assert!(matches!(e.due, Due::Further(_)));
+            drew(&mut e);
+            e.set_between_answer_tokens(0);
+            assert!(step_for(&mut e, Duration::MAX).is_empty());
+            assert!(drew(&mut e).is_empty());
+            assert_eq!(read_of(&e, ids[1]), 2 * CHUNK);
+            assert!(step_for(&mut e, Duration::MAX).is_empty());
+            assert_eq!(drew(&mut e), [(false, vec![9, 2])]);
+            assert_eq!(read_of(&e, ids[1]), 3 * CHUNK);
+            assert_eq!(e.passes().further, calls - 1);
+            ends(e, logs);
+        }
+    }
+
+    /// Either of the two leaves after the round of all, or after a further one.
+    #[test]
+    fn a_cancel_between_two_rounds_is_heeded_at_once() {
+        for calls in [1, 2, 5] {
+            let start = || {
+                let (mut e, ids, logs) = one_went_between(100, 20);
+                for _ in 0..calls {
+                    assert!(step_for(&mut e, Duration::MAX).is_empty());
+                }
+                assert!(matches!(e.due, Due::Further(_)));
+                assert_eq!(logs[2].borrow().len(), 1 + calls);
+                drew(&mut e);
+                (e, ids, logs)
+            };
+            let ends = |mut e: Engine<'static, Fake>, closed: usize| {
+                run(&mut e);
+                left_nothing(&e);
+                assert_eq!(e.runner().closed.len(), closed);
+                assert_eq!(e.passes().further as usize, calls - 1);
+            };
+            // The one that draws them: the next call reads the chunk that waited.
+            let (mut e, ids, logs) = start();
+            assert!(e.cancel(ids[2]));
+            assert!(step_for(&mut e, Duration::MAX).is_empty());
+            assert_eq!((drew(&mut e), read_of(&e, ids[1])), (vec![], 2 * CHUNK));
+            assert!(step_for(&mut e, Duration::MAX).is_empty());
+            assert_eq!(drew(&mut e), [(false, vec![9])]);
+            assert_eq!(read_of(&e, ids[1]), 3 * CHUNK);
+            assert_eq!(logs[2].borrow().len(), 1 + calls);
+            ends(e, 3);
+            // The one that waits for them: the next call starts who waits in the queue, if anyone.
+            for waits in [false, true] {
+                let (mut e, ids, logs) = start();
+                assert!(e.cancel(ids[1]));
+                if waits {
+                    e.submit(named(3, 10, 1).0).unwrap();
+                }
+                let events = step_for(&mut e, Duration::MAX);
+                assert_eq!(events.len(), 2 * usize::from(waits), "{events:?}");
+                assert!(drew(&mut e).is_empty());
+                assert!(step_for(&mut e, Duration::MAX).is_empty());
+                assert_eq!(drew(&mut e), [(false, vec![9, 2])]);
+                assert!(logs[1].borrow().is_empty());
+                ends(e, 3 + usize::from(waits));
+            }
+        }
+    }
+
+    /// The answer ends, or fails, in a further round: that call says so and nothing else.
+    #[test]
+    fn a_request_that_ends_in_a_further_round_ends_them() {
+        for fails in [false, true] {
+            let (mut e, ids, logs) = one_went_between(100, 3);
+            e.runner_mut().fail_on = fails.then_some(4);
+            assert!(step_for(&mut e, Duration::MAX).is_empty());
+            let events = step_for(&mut e, Duration::MAX);
+            match events[..] {
+                [Event::Done { id, finish }] => {
+                    assert_eq!((id, finish, fails), (ids[2], Finish::Length, false));
+                }
+                [Event::Failed { id, .. }] => assert_eq!((id, fails), (ids[2], true)),
+                _ => panic!("{events:?}"),
+            }
+            assert_eq!(logs[2].borrow()[..], [3, 4, 5][..3 - usize::from(fails)]);
+            assert_eq!(read_of(&e, ids[1]), CHUNK);
+            drew(&mut e);
+            for (chunks, rounds) in [(2, 0), (3, 1), (4, 1)] {
+                assert!(step_for(&mut e, Duration::MAX).is_empty());
+                assert_eq!(drew(&mut e), vec![(false, vec![9]); rounds]);
+                assert_eq!(read_of(&e, ids[1]), chunks * CHUNK);
+            }
+            assert_eq!(e.passes().further, 1);
+            run(&mut e);
+            left_nothing(&e);
+        }
+    }
+
+    /// Further rounds go on for as long as the round of all took. Only bounds that hold however slow
+    /// the machine is: a round takes as long as the runner sleeps at least, and a call as long as
+    /// the clock outside says at most.
+    #[test]
+    fn further_rounds_take_no_longer_than_the_round_before_them() {
+        let ms = Duration::from_millis;
+        let (mut e, ..) = one_went_between(100, 90);
+        e.runner_mut().draw_time = ms(20);
+        let started = Instant::now();
+        e.step();
+        let took = started.elapsed();
+        let Due::Further(left) = e.due else {
+            panic!("{:?}", e.due);
+        };
+        assert!(left >= ms(20) && left <= took, "{left:?} of {took:?}");
+        // What one takes is taken from it.
+        e.runner_mut().draw_time = ms(1);
+        e.step();
+        match e.due {
+            Due::Further(now) => assert!(now <= left - ms(1), "{now:?} of {left:?}"),
+            due => assert_eq!(due, Due::Chunk, "the machine stood still"),
+        }
+        // One that takes longer is the last, and the first is not asked how long it may take.
+        for (left, more) in [
+            (Duration::MAX, true),
+            (Duration::ZERO, false),
+            (ms(1), false),
+        ] {
+            e.runner_mut().draw_time = ms(1);
+            e.due = Due::Further(left);
+            let before = e.passes().further;
+            e.step();
+            assert_eq!(e.passes().further, before + 1);
+            assert_eq!(matches!(e.due, Due::Further(_)), more, "{left:?}");
+            assert_eq!(e.due == Due::Chunk, !more, "{left:?}");
+        }
+    }
+
+    /// The answers are those of the same requests read one after the other, with drafts and without,
+    /// and with further rounds.
     #[test]
     fn answers_do_not_change_when_prompts_go_between() {
         for right in [None, Some(vec![2, 0, 1])] {
-            let answers = |order| {
+            let answers = |order, tokens| {
                 let mut e = between_engine(6, 1000);
                 e.set_read_order(order);
+                e.set_between_answer_tokens(tokens);
                 e.runner_mut().right = right.clone();
                 let mut logs = Vec::new();
                 for i in 0..24u32 {
@@ -3484,18 +4054,21 @@ mod tests {
                     e.submit(job).unwrap();
                     logs.push(log);
                     for _ in 0..12 {
-                        e.step();
+                        step_for(&mut e, Duration::MAX);
                     }
                 }
                 run(&mut e);
                 left_nothing(&e);
                 let logs: Vec<_> = logs.iter().map(|log| log.borrow().clone()).collect();
-                (logs, e.passes().between)
+                (logs, e.passes())
             };
-            let (as_they_came, none) = answers(ReadOrder::Arrival);
-            let (between, some) = answers(ReadOrder::Between);
+            let (as_they_came, none) = answers(ReadOrder::Arrival, 0);
+            let (between, some) = answers(ReadOrder::Between, 0);
+            let (ahead, further) = answers(ReadOrder::Between, 6);
             assert_eq!(as_they_came, between);
-            assert!(none == 0 && some > 3, "{some} went between");
+            assert_eq!(as_they_came, ahead);
+            assert!(none.between == 0 && some.between > 3, "{some:?}");
+            assert!(some.further == 0 && further.further > 3, "{further:?}");
         }
     }
 
@@ -3539,11 +4112,18 @@ mod tests {
     }
 
     /// Requests of all lengths that fail, are cancelled and go between each other: each ends once,
-    /// and nothing is left.
+    /// and nothing is left. With further rounds too.
     #[test]
     fn a_thousand_requests_that_go_between_leave_no_page_behind() {
+        assert_eq!(a_thousand_go_between(0).further, 0);
+        let passes = a_thousand_go_between(4);
+        assert!(passes.further > 30, "{passes:?}");
+    }
+
+    fn a_thousand_go_between(tokens: usize) -> Passes {
         let mut e = Engine::new(Fake::long(4, 60), 5);
         e.set_read_order(ReadOrder::Between);
+        e.set_between_answer_tokens(tokens);
         e.runner_mut().between = true;
         e.runner_mut().fail_open = Some(6);
         e.runner_mut().fail_read = Some((7, CHUNK as u64));
@@ -3558,7 +4138,8 @@ mod tests {
         let (mut long, mut between) = (0, 0);
         let (mut held, mut seen) = (0, 0);
         let step = |e: &mut Engine<'_, Fake>, started: &mut Vec<u64>, ended: &mut Vec<u64>| {
-            for event in e.step() {
+            let (between, further) = (e.between, e.passes().further);
+            for event in step_for(e, Duration::MAX) {
                 match event {
                     Event::Started { id, .. } => started.push(id),
                     Event::Done { id, .. } | Event::Failed { id, .. } => ended.push(id),
@@ -3566,6 +4147,9 @@ mod tests {
             }
             let unread = e.running.iter().filter(|r| r.drawn == 0).count();
             assert!(unread <= 1 + usize::from(e.between.is_some()), "{unread}");
+            let mut running = e.running.iter();
+            assert!(running.all(|r| r.further <= order::bound(r.cost)));
+            assert!(between.is_none() || e.passes().further == further);
         };
         for _ in 0..1000 {
             let chunks = [1, 2, 3, 3, 4, 14, 18, 20][random(8)];
@@ -3635,6 +4219,7 @@ mod tests {
         closed.sort_unstable();
         started.sort_unstable();
         assert_eq!(closed, started);
+        passes
     }
 
     #[test]

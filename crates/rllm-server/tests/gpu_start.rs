@@ -9,7 +9,7 @@ use common::*;
 use marks::{MARK, Marks, changes, right};
 use rllm_cuda::Card;
 use rllm_runtime::{
-    engine::{Next, RequestFlags, Runner},
+    engine::{Next, RequestFlags, Round, Runner},
     kv_format::FP8,
     model::{Model, Poke, Progress, testing::Fixture},
 };
@@ -124,7 +124,7 @@ fn stepped(
         sampling: &sampling,
         random: &mut random,
     }];
-    Runner::next(model, &mut next, Duration::ZERO)
+    Runner::next(model, &mut next, Round::First(Duration::ZERO))
         .pop()
         .unwrap()
         .unwrap()[0]

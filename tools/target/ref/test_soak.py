@@ -58,8 +58,9 @@ def metrics_text(c, state="live"):
     for why in REASONS:
         out.append(f'rllm:front_passed_by_total{{{labels},why="{why}"}} {c.get("passed_" + why, 0):.0f}')
         out.append(f'rllm:front_passed_by_tokens_total{{{labels},why="{why}"}} {c.get("tokens_" + why, 0):.0f}')
-    for name in ("prompts_read_between_total", "prompt_held_up_seconds_max"):
-        # A server from before the order of reading has neither.
+    for name in ("prompts_read_between_total", "prompt_held_up_seconds_max", "between_answer_rounds_total",
+                 "between_answer_tokens"):
+        # A server from before the order of reading has none, one from before the answers that go ahead not the last two.
         if name in c:
             out.append(f"rllm:{name}{{{labels}}} {c[name]:g}")
     if "images" in c:
@@ -1156,6 +1157,12 @@ class Review(unittest.TestCase):
         self.assertIn(f"{grew} prompts of all streams were read between two chunks of another", s.out)
         self.assertIn(f"prompts read between two chunks of another: {grew} (rllm:prompts_read_between_total)", s.out)
         self.assertIn(f"held one prompt up: {held:.2f} s", s.out)
+        # The rounds of their answers ahead of a chunk change nothing of that.
+        said = s.out
+        for n, m in enumerate(s.metrics):
+            m["values"].update(between_answer_rounds_total=7 * n, between_answer_tokens=256)
+        self.assertEqual(s.report()[1], 0, s.out)
+        self.assertEqual([x for x in s.out.splitlines() if "between" in x], [x for x in said.splitlines() if "between" in x])
         # One prompt less past the pipe for another reason, and one that was read between two chunks.
         values.update(passed_off=values["passed_off"] - 1, passed_between=1, tokens_between=8_000_000)
         self.assertEqual(s.report()[1], 0, s.out)

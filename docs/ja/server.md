@@ -56,10 +56,11 @@
 | `--kv-pages N` | 全セッションのフルコンテキスト分、またはカードに収まる分 | 全セッションで共有する 2 MiB KV キャッシュページの数 |
 | `--mtp` | off | ドラフト（先読みトークン）を有効化。出力は変わらない |
 | `--prefix-cache-gib N` | 16 | プレフィックスキャッシュに割り当てるホストメモリ量 |
-| `--read-order NAME` | `between` | 短いプロンプトを、キュー内の大幅に長いプロンプトより先に処理し、読み込み中の大幅に長いプロンプトのチャンクの合間にも読み込む。`short` はキュー内のプロンプトを追い越すだけ。`arrival` は先着順。長いプロンプトが他のプロンプトのために待つのは、合計で自身のチャンク数の約 4 分の 1、多くても 2,048 トークンのチャンク約 16 個分まで |
+| `--read-order NAME` | `between` | 短いプロンプトを、キュー内の大幅に長いプロンプトより先に処理し、読み込み中の大幅に長いプロンプトのチャンクの合間にも読み込む。`short` はキュー内のプロンプトを追い越すだけ。`arrival` は先着順。長いプロンプトが他のプロンプトのために待つのは、合計で自身のチャンク数の約 4 分の 1、多くても 2,048 トークンのチャンク約 16 個分まで。`--between-answer-tokens` のラウンドはこれに加わる |
+| `--between-answer-tokens N` | 256 | `--read-order between` と併用。短いプロンプトがより長いプロンプトのチャンクの合間に読み込まれたとき、その応答の最初の N トークンも、チャンクごとに 1 ラウンドではなく、後続のチャンクより先に生成する。長いプロンプトが待つのは合計で最大 128 ラウンドまで、64 チャンク未満ならさらに少ない。1 ラウンド 17 ms とすると 128 ラウンドは約 2.2 s で、複数の応答を同時に生成するときはこれより長くなる。生成中の他のリクエストもこれらのラウンドを待ち、次のトークンはその後になる。別の短いプロンプトを合間に読み込んでいる間は、このラウンドは入らない。`0` で無効 |
 | `--drain SECONDS` | 30 | シャットダウン時に実行中のリクエスト完了を待つ上限時間 |
 
-他のプロンプトのチャンクの合間に読み込んだプロンプトが 3 件続けて失敗すると、サーバーは再起動されるまで `--read-order short` と同じ動作に切り替わります。その旨がログに記録され、`/metrics` の `rllm:read_between_enabled` が 1 から 0 になります。
+他のプロンプトのチャンクの合間に読み込んだプロンプトが 3 件続けて失敗すると、サーバーは再起動されるまで `--read-order short` と同じ動作に切り替わります。その旨がログに記録され、`/metrics` の `rllm:read_between_enabled` が 1 から 0 に、`rllm:between_answer_tokens` が 0 になります。
 
 個別リクエストで `x-rllm-mtp: off` ヘッダーを送ると、そのリクエストだけドラフトを無効にできます。動作比較に便利です。
 
@@ -83,4 +84,4 @@
 - **プライバシー。** ログには 1 リクエストにつき 1〜2 行でトークン数や処理時間のみを記録し、クライアントが送ったテキストは記録しません。
 - **外部公開。** TLS には対応しておらず、認証キーも 1 つだけです。また `/health` と `/metrics` は認証なしで見えます。外部へ公開する場合は手前にリバースプロキシを置いてください。
 
-`/metrics` で監視すると有用なメトリクス: `vllm:num_requests_running`、`vllm:num_requests_waiting`、`vllm:kv_cache_usage_perc`、`rllm:mtp_faults_total`。`rllm:prompts_read_ahead_total` はキュー内のプロンプトを追い越したプロンプトの数、`rllm:prompts_read_between_total` は他のプロンプトのチャンクの合間に読み込まれたプロンプトの数、`rllm:prompt_held_up_seconds_max` はそれらによって 1 つのプロンプトが待たされた最長時間です。
+`/metrics` で監視すると有用なメトリクス: `vllm:num_requests_running`、`vllm:num_requests_waiting`、`vllm:kv_cache_usage_perc`、`rllm:mtp_faults_total`。`rllm:prompts_read_ahead_total` はキュー内のプロンプトを追い越したプロンプトの数、`rllm:prompts_read_between_total` は他のプロンプトのチャンクの合間に読み込まれたプロンプトの数、`rllm:prompt_held_up_seconds_max` はそれらによって 1 つのプロンプトが待たされた最長時間です。`rllm:between_answer_rounds_total` は合間に読み込まれたプロンプトの応答が次のチャンクより先に生成されたラウンドの数、`rllm:between_answer_tokens` は現在有効な `--between-answer-tokens` の `N` です。

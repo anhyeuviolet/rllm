@@ -1097,6 +1097,9 @@ class TwoCardsOverHttp(unittest.TestCase):
         # The engine may count more: those with `off` went between too. Fewer, or no such line at all, and
         # prompts that the second card should have read are hidden behind this reason.
         self.assertEqual(check(1, 3, 1, 1, prompts_read_between_total=2)[0], 0)
+        # The rounds of their answers ahead of a chunk are no requests.
+        self.assertEqual(check(1, 3, 1, 1, prompts_read_between_total=1, between_answer_rounds_total=86,
+                               between_answer_tokens=256)[0], 0)
         for counts in ((0, 0, 0, 6), (1, 3, 1, 1)):
             for engine in (dict(prompts_read_between_total=counts[3] - 1), dict(prompt_held_up_seconds_max=0)):
                 code, text = check(*counts, **engine)

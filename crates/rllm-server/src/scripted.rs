@@ -5,7 +5,7 @@ use rllm_pool::Refusal;
 use rllm_runtime::model::Poke;
 use rllm_runtime::{
     Result, RuntimeError,
-    engine::{Next, Opened, RequestFlags, Runner},
+    engine::{Next, Opened, RequestFlags, Round, Runner},
     model::{FrontCounters, FrontState, FrontTurn, PassedBy, PrefixStats, Progress},
     prompt_image::PromptImage,
     steer::Steer,
@@ -500,7 +500,7 @@ impl Runner for &mut Scripted {
         self.draw(s).map(Progress::Drawn)
     }
 
-    fn next(&mut self, batch: &mut [Next<'_, Session>], _: Duration) -> Vec<Result<Vec<u32>>> {
+    fn next(&mut self, batch: &mut [Next<'_, Session>], _: Round) -> Vec<Result<Vec<u32>>> {
         std::thread::sleep(self.draw_time);
         self.steps += 1;
         let slices = batch.iter_mut().map(|n| {

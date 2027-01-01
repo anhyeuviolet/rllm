@@ -1,7 +1,7 @@
 //! A [`Runner`] without a model or a GPU, for tests of the engine and of what is built on it.
 use crate::{
     Result, RuntimeError,
-    engine::{Next, Opened, Prompt, RequestFlags, Runner},
+    engine::{Next, Opened, Prompt, RequestFlags, Round, Runner},
     governor::Text,
     model::Progress,
     steer::Steer,
@@ -42,6 +42,11 @@ pub struct Fake {
     pub opened: Vec<(Vec<u32>, Option<usize>)>,
     /// Sessions in every decode step so far.
     pub batches: Vec<usize>,
+    /// Which round every decode step was, and the sessions in it, by the first tokens of their
+    /// prompts.
+    pub drew: Vec<(Round, Vec<u32>)>,
+    /// How long every decode step takes at least.
+    pub draw_time: Duration,
     /// Calls of `read` that read nothing first, as one does that waited for a front until its
     /// deadline (`Progress::Read(0)`).
     pub stalls: usize,
@@ -146,6 +151,8 @@ impl Fake {
             restores: Vec::new(),
             opened: Vec::new(),
             batches: Vec::new(),
+            drew: Vec::new(),
+            draw_time: Duration::ZERO,
             stalls: 0,
             right: None,
             rounds: 0,
@@ -283,8 +290,11 @@ impl Runner for Fake {
             Progress::Read(n)
         })
     }
-    fn next(&mut self, batch: &mut [Next<'_, Open>], _: Duration) -> Vec<Result<Vec<u32>>> {
+    fn next(&mut self, batch: &mut [Next<'_, Open>], round: Round) -> Vec<Result<Vec<u32>>> {
+        std::thread::sleep(self.draw_time);
         self.batches.push(batch.len());
+        let names = batch.iter().map(|n| n.session.name).collect();
+        self.drew.push((round, names));
         let drawn = batch
             .iter_mut()
             .enumerate()

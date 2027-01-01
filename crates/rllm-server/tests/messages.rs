@@ -189,6 +189,7 @@ fn app(tokenizer: Arc<Tokenizer>) -> App {
         end: Vec::new(),
         queue: 1,
         order: rllm_runtime::engine::ReadOrder::Between,
+        between_answer: 0,
         timeout: None,
         stall: Duration::ZERO,
         accept: Duration::ZERO,

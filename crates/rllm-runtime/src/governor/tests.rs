@@ -1143,6 +1143,45 @@ fn rounds_beside_a_read_teach_no_time() {
     assert!(plain * 100 < rounds * 2, "{plain} of {rounds}");
 }
 
+/// Rounds beside no read that come between those beside one, as the further rounds of an answer whose
+/// prompt was read between two chunks: each is planned and learned from as if the others had not
+/// been. The plain step that keeps its time known comes among them, as often as without a read.
+#[test]
+fn rounds_between_those_beside_a_read_are_as_without_them() {
+    let run = |reads: bool| {
+        let mut governor = started(MTP_DEPTH);
+        let (mut long, mut short) = (known(30, true), known(30, true));
+        let mut planned = Vec::new();
+        for _ in 0..600 {
+            if reads {
+                // The card reads on when it begins, which takes ten times what the round does.
+                let mut seats = [seat(&mut long, 100_000, true)];
+                let plan = governor.plan_reading(&seats, ms(100.), Duration::ZERO);
+                assert!(!plan.is_plain(), "{plan:?}");
+                let took = Took {
+                    reading: true,
+                    ..Took::as_planned(&plan, ms(90.), ms(100.), false)
+                };
+                let depth = plan.depths[0];
+                governor.learn(&plan, &mut seats, &[Some((depth, depth))], took);
+            }
+            let mut seats = [seat(&mut short, 100_000, true)];
+            let plan = governor.plan(&seats, Duration::ZERO);
+            let depth = plan.depths[0];
+            let [draft, rest] = Governor::table_ms(1, depth, depth).map(f64::from);
+            let took = Took::as_planned(&plan, ms(draft), ms(draft + rest), false);
+            governor.learn(&plan, &mut seats, &[Some((depth, depth))], took);
+            planned.push(depth);
+        }
+        (planned, governor.learned().0, governor.drafting)
+    };
+    let (alone, mixed) = (run(false), run(true));
+    let plain = alone.0.iter().filter(|&&depth| depth == 0).count();
+    println!("{plain} of 600 plain, scales {:?}", alone.1);
+    assert!(plain > 2 && plain < 20, "{plain}");
+    assert_eq!(alone, mixed);
+}
+
 /// No wrong belief holds a session at depth 0 for long: after [`HOLD`] rounds without a draft one
 /// drafts to look, and what that shows is learned. The next look waits twice as long if the times
 /// were about right, [`HOLD_MOST`] rounds at most. Here the text of the session is believed hard

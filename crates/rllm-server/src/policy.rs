@@ -8,6 +8,9 @@ use std::{sync::atomic::Ordering::Relaxed, time::Duration};
 
 /// Requests that may wait beside the running ones. The next one gets 429.
 pub const QUEUE: usize = 64;
+/// The first tokens of an answer whose prompt was read between two chunks of another that go ahead
+/// of the next chunk ([`rllm_runtime::engine::Engine::set_between_answer_tokens`]).
+pub const BETWEEN_ANSWER: usize = 256;
 pub const RETRY_AFTER_SECONDS: u32 = 5;
 pub const MAX_BODY: usize = 32 << 20;
 /// How long the server reads the body of a request without the right key, only to drop it. At
